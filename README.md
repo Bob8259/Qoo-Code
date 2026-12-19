@@ -1,61 +1,64 @@
-<p align="center">
-  <a href="https://marketplace.visualstudio.com/items?itemName=ZooCodeOrganization.zoo-code"><img src="https://img.shields.io/badge/VS_Code_Marketplace-007ACC?style=flat&logo=visualstudiocode&logoColor=white" alt="VS Code Marketplace"></a>
-  <a href="https://x.com/ZooCodeDev"><img src="https://img.shields.io/badge/ZooCode-000000?style=flat&logo=x&logoColor=white" alt="X"></a>
-  <a href="https://discord.gg/VxfP4Vx3gX"><img src="https://img.shields.io/badge/Join%20Discord-5865F2?style=flat&logo=discord&logoColor=white" alt="Join Discord"></a>
-  <a href="https://www.reddit.com/r/ZooCode/"><img src="https://img.shields.io/badge/Join%20r%2FZooCode-FF4500?style=flat&logo=reddit&logoColor=white" alt="Join r/ZooCode"></a>
-  <a href="https://github.com/Zoo-Code-Org/Zoo-Code/issues"><img src="https://img.shields.io/badge/GitHub-Issues-181717?style=flat&logo=github&logoColor=white" alt="GitHub Issues"></a>
-</p>
-<p align="center">
-  <em>Get help fast → <a href="https://discord.gg/VxfP4Vx3gX">Join Discord</a> • Prefer async? → <a href="https://www.reddit.com/r/ZooCode/">Join r/ZooCode</a></em>
-</p>
+# Qoo Code
 
-# Zoo Code
+> Your AI development team in your editor, with a focus on precision and simplicity.
 
-> Your AI-Powered Dev Team, Right in Your Editor
+Qoo Code is a fork of [Zoo Code](https://github.com/Zoo-Code-Org/Zoo-Code), which continues the work of [Roo Code](https://github.com/RooCodeInc/Roo-Code). We thank both projects and their communities for their contributions.
 
-## We are Zoo Code
+## Why Qoo Code?
 
-> Zoo Code continues development of this project after the Roo team wound down
-> active Roo Code work to focus on [Roomote](https://roomote.dev/). Thank you
-> to the Roo team for everything they built.
->
-> The core team is a group of developers who contributed to Roo previously and
-> care deeply about this plugin. We will continue to make model updates, fix
-> bugs, and release features, and we plan to listen closely to the community
-> that made this plugin so special. Join us on
-> [Discord](https://discord.gg/VxfP4Vx3gX),
-> [Reddit](https://www.reddit.com/r/ZooCode), or
-> [open a PR or issue](https://github.com/Zoo-Code-Org/Zoo-Code).
->
-> _-Zoo Code Team_
+The author keeps an eggplant plush toy on their desk. In Chinese, eggplant is **茄子** (qié zi); the first character, **茄**, starts with Q in pinyin. The name Qoo Code comes from that plush and also honors Roo Code and Zoo Code.
 
-## Roo Code to Zoo Code migration
+## The Qoo Code Philosophy: Less is More
 
-You can find a quick guide for migrating from Roo Code to Zoo Code in the [Roo→Zoo migration guide](https://docs.zoocode.dev/roo-to-zoo-migration). We plan to try and help users as they transition over, we have our [Reddit](https://www.reddit.com/r/ZooCode) and [Discord](https://discord.gg/VxfP4Vx3gX)
-for this exact support, so if you are having problems or if you have question, jump on and ask.
+Qoo Code aims to keep prompts and context clear and focused. It gives users control over their workflow and favors explicit instructions over unnecessary prompt noise. Use a project-level [AGENTS.md](./AGENTS.md), or an equivalent rules file, to describe how the agent should work, what it should avoid, and how the repository is organized. Review the agent's work and choose approval settings that fit your needs.
 
-## What Zoo Code Has Added Since Roo Code
+### Key Enhancements
 
-Zoo Code builds on the foundation created by Roo Code and continues to expand it with:
+- **Structured context condensation:** The default condensation prompt asks for a structured Markdown summary of the task, constraints, progress, decisions, and next steps. Its design is adapted from [OpenCode](https://github.com/anomalyco/opencode). You can enter `/condense` in chat to request condensation of the current conversation.
+- **Queued messages and steering:** Queue messages while a task runs, or steer the task with a queued message. Queued feedback can also be delivered at completion instead of accepting the completion result.
+- **OS notifications:** The extension can send system notifications when a task completes or asks a follow-up question, subject to the operating system and notification availability.
+- **Previous user-message navigation:** Navigate to earlier user messages in the current task from the chat view.
+- **Literal file edits:** The native `apply_diff` tool uses literal search and replacement for an existing file. See the example below.
 
-- **Semble codebase intelligence** — fast, on-demand semantic code search with automatic setup and no separate indexing workflow.
-- **Stronger Orchestrator workflows** — safer delegation, parallel task coordination, reliable parent/child task recovery, and better isolation between subtasks and provider profiles.
-- **Longer autonomous runs with Destructive Command Guard (DCG)** — automatically block dangerous commands while trusted work continues without repeated approval prompts.
-- **The latest models** — ongoing support for new Claude, GPT, Gemini, Kimi, GLM, Grok, MiniMax, and other model families.
-- **More ways to connect** — new and expanded providers including Zoo Gateway, Moonshot, Kimi Code, Kenari, Friendli, OpenCode Go, and many more.
-- **More dependable terminal and editing workflows** — fixes for premature terminal completion, task-state races, context management, diff editing, and provider-specific tool use.
-- **More control over your workspace** — rules management, per-mode MCP restrictions, multi-root path controls, model reasoning options, and completion change review actions.
+## Edit an Existing File
 
-## What is new in Zoo Code v3.102.0
+The native `apply_diff` tool replaces literal text in one existing file. Supply `file_path`, a non-empty `old_string`, and `new_string`. The match must be unique unless `replace_all` is `true`. Use an empty `new_string` to delete a match. Text, whitespace, and line endings must match exactly. Remove line-number prefixes from text copied from `read_file`.
 
-- 🤖 New models: Use GPT-6.3 Astra on the OpenAI and OpenAI - ChatGPT Plus/Pro (Codex) providers. Add MiniMax M4 with a 1M context window. Add Claude Fable 5.2 on the Anthropic provider.
-- 💻 Inline Terminal: Choose the shell the Inline Terminal uses in Settings → Features → Terminal. An empty value falls back to the VS Code default shell.
-- 🧰 MCP tools: Zoo Code ranks MCP tools against the current task and sends only the best matches when a server exposes many tools. Ranked selections persist across turns.
+```json
+{
+	"file_path": "src/example.ts",
+	"old_string": "const enabled = false",
+	"new_string": "const enabled = true",
+	"replace_all": false
+}
+```
 
-<details>
-  <summary>🌐 Available languages</summary>
+Existing calls in task history that use the older `path` and `diff` marker format remain supported.
 
-- [English](README.md)
+## Local Setup and Development
+
+1. Clone the repository:
+
+    ```sh
+    git clone https://github.com/Bob8259/Qoo-Code.git
+    ```
+
+2. Install dependencies:
+
+    ```sh
+    pnpm install
+    ```
+
+3. Open the repository in VS Code and press `F5`, or select **Run > Start Debugging**, to open an Extension Development Host with the extension running.
+
+## Why Changes Are Not Submitted Upstream to Zoo Code
+
+Qoo Code remains a fork because its product direction and prompt and context choices can differ from Zoo Code's plans and interfaces. Zoo Code also has its own review priorities and backlog. Changes developed with AI assistance need suitable human review and tests before they can meet another project's contribution standards. This repository can serve as a reference for maintainers who want to evaluate or reimplement an idea with appropriate tests and alignment.
+
+## Languages
+
+The following pages retain selected translated material from the Zoo Code documentation. They have not yet been fully updated to match this Qoo README; use this English page for the current Qoo description.
+
 - [Català](locales/ca/README.md)
 - [Deutsch](locales/de/README.md)
 - [Español](locales/es/README.md)
@@ -74,180 +77,6 @@ Zoo Code builds on the foundation created by Roo Code and continues to expand it
 - [简体中文](locales/zh-CN/README.md)
 - [繁體中文](locales/zh-TW/README.md)
 
-</details>
-
----
-
-## What Can Zoo Code Do For YOU?
-
-- Generate Code from natural language descriptions and specs
-- Adapt with Modes: Code, Architect, Ask, Debug, and Custom Modes
-- Refactor & Debug existing code
-- Write & Update documentation
-- Answer Questions about your codebase
-- Automate repetitive tasks
-- Utilize MCP Servers
-
-## Edit an existing file
-
-The native `apply_diff` tool replaces literal text in one existing file. Supply `file_path`, a non-empty `old_string`, and `new_string`. The match must be unique unless `replace_all` is `true`. Use an empty `new_string` to delete a match. Text, whitespace, and line endings must match exactly. Remove line-number prefixes from text copied from `read_file`.
-
-```json
-{
-  "file_path": "src/example.ts",
-  "old_string": "const enabled = false",
-  "new_string": "const enabled = true",
-  "replace_all": false
-}
-```
-
-Existing calls in task history that use the older `path` and `diff` marker format remain supported.
-
-## Modes
-
-Zoo Code adapts to how you work:
-
-- Code Mode: everyday coding, edits, and file ops
-- Architect Mode: plan systems, specs, and migrations
-- Ask Mode: fast answers, explanations, and docs
-- Debug Mode: trace issues, add logs, isolate root causes
-- Custom Modes: build specialized modes for your team or workflow
-
-Learn more: [Using Modes](https://docs.zoocode.dev/basic-usage/using-modes) •
-[Custom Modes](https://docs.zoocode.dev/advanced-usage/custom-modes)
-
-## Dynamic MCP Tool Loading
-
-When a mode can use many MCP tools, Zoo Code sends only the tools that best match the task. The model can call `mcp_load` to attach more tools.
-
-To turn off dynamic tool loading, set **Search turns** to `0`. Change these settings in **Settings > MCP Servers > Dynamic tool loading**. Each setting shows its help text there.
-
-| Setting                                               | Default |
-| ----------------------------------------------------- | ------- |
-| Search turns (`mcp.dynamicLoad.searchTurns`)          | 7       |
-| Tool threshold (`mcp.dynamicLoad.threshold`)          | 50      |
-| Initial tools (`mcp.dynamicLoad.initialK`)            | 30      |
-| Tools per `mcp_load` call (`mcp.dynamicLoad.searchK`) | 10      |
-
-## Resources
-
-- **[Documentation](https://docs.zoocode.dev):** The official guide to
-  installing, configuring, and mastering Zoo Code.
-- **[Discord Server](https://discord.gg/VxfP4Vx3gX):** Join the community for
-  real-time help and discussion.
-- **[Reddit Community](https://www.reddit.com/r/ZooCode/):** Share your
-  experiences and see what others are building.
-- **[GitHub Issues](https://github.com/Zoo-Code-Org/Zoo-Code/issues):** Report
-  bugs and track development.
-- **[Feature Requests](https://github.com/Zoo-Code-Org/Zoo-Code/discussions/categories/feature-requests?discussions_q=is%3Aopen+category%3A%22Feature+Requests%22+sort%3Atop):**
-  Have an idea? Share it with the developers.
-
----
-
-## Local Setup & Development
-
-1. **Clone** the repo:
-
-```sh
-git clone https://github.com/Zoo-Code-Org/Zoo-Code.git
-```
-
-2. **Install dependencies**:
-
-```sh
-pnpm install
-```
-
-3. **Run the extension**:
-
-There are several ways to run the Zoo Code extension:
-
-### Development Mode (F5)
-
-For active development, use VSCode's built-in debugging:
-
-Press `F5` (or go to **Run** → **Start Debugging**) in VSCode. This will open a
-new VSCode window with the Zoo Code extension running.
-
-- The webview builds on save. After the build finishes, run **Developer: Reload Webviews** in the Extension Development Host.
-
-- Changes to the core extension will also hot reload automatically.
-
-### Automated VSIX Installation
-
-To build and install the extension as a VSIX package directly into VSCode:
-
-```sh
-pnpm install:vsix [-y] [--editor=<command>]
-```
-
-This command will:
-
-- Ask which editor command to use (code/cursor/code-insiders) - defaults to
-  'code'
-- Uninstall any existing version of the extension.
-- Build the latest VSIX package.
-- Install the newly built VSIX.
-- Prompt you to restart VS Code for changes to take effect.
-
-Options:
-
-- `-y`: Skip all confirmation prompts and use defaults
-- `--editor=<command>`: Specify the editor command (e.g., `--editor=cursor` or
-  `--editor=code-insiders`)
-
-### Manual VSIX Installation
-
-If you prefer to install the VSIX package manually:
-
-1. First, build the VSIX package:
-    ```sh
-    pnpm vsix
-    ```
-2. A `.vsix` file will be generated in the `bin/` directory (e.g.,
-   `bin/zoo-code-<version>.vsix`).
-3. Install it manually using the VSCode CLI:
-    ```sh
-    code --install-extension bin/zoo-code-<version>.vsix
-    ```
-
----
-
-We use [changesets](https://github.com/changesets/changesets) for versioning and
-publishing. Check our `CHANGELOG.md` for release notes.
-
----
-
-## Disclaimer
-
-**Please note** that Zoo Code does **not** make any representations or
-warranties regarding any code, models, or other tools provided or made available
-in connection with Zoo Code, any associated third-party tools, or any resulting
-outputs. You assume **all risks** associated with the use of any such tools or
-outputs; such tools are provided on an **"AS IS"** and **"AS AVAILABLE"** basis.
-Such risks may include, without limitation, intellectual property infringement,
-cyber vulnerabilities or attacks, bias, inaccuracies, errors, defects, viruses,
-downtime, property loss or damage, and/or personal injury. You are solely
-responsible for your use of any such tools or outputs (including, without
-limitation, the legality, appropriateness, and results thereof).
-
----
-
-## Contributing
-
-We love community contributions! Get started by reading our
-[CONTRIBUTING.md](CONTRIBUTING.md).
-
----
-
 ## License
 
-[Apache 2.0 © 2026 Zoo Code Org](./LICENSE)
-
----
-
-**Enjoy Zoo Code!** Whether you keep it on a short leash or let it roam
-autonomously, we can’t wait to see what you build. If you have questions or
-feature ideas, drop by our [Reddit community](https://www.reddit.com/r/ZooCode/)
-or [Discord](https://discord.gg/VxfP4Vx3gX), or open an
-[issue](https://github.com/Zoo-Code-Org/Zoo-Code/issues). Happy coding!
+[Apache 2.0 © 2026 Qoo Code](./LICENSE)
