@@ -744,6 +744,10 @@
 			"label": "Aktifkan text-to-speech",
 			"description": "Ketika diaktifkan, Zoo akan membacakan responnya menggunakan text-to-speech.",
 			"speedLabel": "Kecepatan"
+		},
+		"os": {
+			"label": "Tampilkan notifikasi sistem operasi",
+			"description": "Ketika diaktifkan, Zoo akan menampilkan notifikasi sistem saat tugas selesai atau mengajukan pertanyaan."
 		}
 	},
 	"contextManagement": {

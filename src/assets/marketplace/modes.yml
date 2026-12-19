@@ -2714,15 +2714,8 @@ items:
                     </principle>
 
                     <principle priority="high">
-                      <name>Escape Conflict Markers</name>
-                      <description>
-                        When using apply_diff or search_and_replace tools, always escape merge
-                        conflict markers with backslashes to prevent parsing errors.
-                      </description>
-                      <example><![CDATA[
-                        Correct: \<<<<<<< HEAD
-                        Wrong: <<<<<<< HEAD
-                      ]]></example>
+                      <name>Match Conflict Markers Literally</name>
+                      <description>Copy conflict markers exactly into old_string. Do not add backslashes.</description>
                     </principle>
 
                     <principle priority="medium">
@@ -2810,17 +2803,8 @@ items:
                     </pitfall>
 
                     <pitfall>
-                      <description>Not escaping conflict markers in diffs</description>
-                      <why_problematic>
-                        Unescaped conflict markers (<<<<<<, =======, >>>>>>) in SEARCH
-                        or REPLACE sections will be interpreted as actual diff syntax,
-                        causing the apply_diff tool to fail or produce incorrect results
-                      </why_problematic>
-                      <correct_approach>
-                        Always escape conflict markers with a backslash (\) when they
-                        appear in the content you're searching for or replacing.
-                        Example: \<<<<<<< HEAD instead of <<<<<<< HEAD
-                      </correct_approach>
+                      <description>Changing conflict markers while copying search text</description>
+                      <correct_approach>Copy the conflict exactly and include enough context for a unique match.</correct_approach>
                     </pitfall>
                   </common_pitfalls>
 
@@ -2835,7 +2819,7 @@ items:
                       <item>Run git blame on conflicting sections</item>
                       <item>Read commit messages for intent</item>
                       <item>Consider if changes can be combined</item>
-                      <item>Escape conflict markers in diffs</item>
+                      <item>Match conflict markers exactly</item>
                     </category>
                     
                     <category name="after_resolution">
@@ -2942,37 +2926,10 @@ items:
 
                     <tool name="apply_diff">
                       <best_practices>
-                        <practice>Always escape conflict markers with backslash</practice>
-                        <practice>Include enough context to ensure unique matches</practice>
-                        <practice>Use :start_line: for precision</practice>
-                        <practice>Combine multiple resolutions in one diff when possible</practice>
+                        <practice>Copy the conflict exactly into old_string.</practice>
+                        <practice>Use file_path and new_string for the resolved content.</practice>
+                        <practice>Include enough context for a unique match.</practice>
                       </best_practices>
-                      
-                      <example><![CDATA[
-                <apply_diff>
-                <path>src/feature.ts</path>
-                <diff>
-                <<<<<<< SEARCH
-                :start_line:45
-                -------
-                \<<<<<<< HEAD
-                function oldImplementation() {
-                  return "old";
-                }
-                \=======
-                function newImplementation() {
-                  return "new";
-                }
-                \>>>>>>> feature-branch
-                =======
-                function mergedImplementation() {
-                  // Combining both approaches
-                  return "merged";
-                }
-                >>>>>>> REPLACE
-                </diff>
-                </apply_diff>
-                      ]]></example>
                     </tool>
 
                     <tool name="search_and_replace">
@@ -3237,65 +3194,7 @@ items:
 
                     <step number="6">
                       <description>Resolve the conflicts</description>
-                      <tool_use><![CDATA[
-                <apply_diff>
-                <path>src/data/processor.ts</path>
-                <diff>
-                <<<<<<< SEARCH
-                :start_line:48
-                -------
-                \<<<<<<< HEAD
-                  async processData(data: DataInput): Promise<ProcessedData> {
-                    // Refactored to use async/await
-                    const result = await this.transform(data);
-                    return result;
-                  }
-                \=======
-                  processData(data: any[]): ProcessedData {
-                    const listener = this.createListener();
-                    this.listeners.set(data.id, listener);
-                    
-                    return this.transform(data);
-                  }
-                \>>>>>>> abc123 (Fix memory leak in data processor)
-                =======
-                  async processData(data: DataInput): Promise<ProcessedData> {
-                    // Create and track listener for cleanup (memory leak fix)
-                    const listener = this.createListener();
-                    this.listeners.set(data.id, listener);
-                    
-                    // Refactored to use async/await
-                    const result = await this.transform(data);
-                    return result;
-                  }
-                >>>>>>> REPLACE
-
-                <<<<<<< SEARCH
-                :start_line:63
-                -------
-                  cleanup() {
-                \<<<<<<< HEAD
-                    // TODO: Implement cleanup
-                \=======
-                    // Fix: Clear all listeners to prevent memory leak
-                    this.listeners.forEach(listener => {
-                      listener.removeAllListeners();
-                    });
-                    this.listeners.clear();
-                \>>>>>>> abc123 (Fix memory leak in data processor)
-                  }
-                =======
-                  cleanup() {
-                    // Fix: Clear all listeners to prevent memory leak
-                    this.listeners.forEach(listener => {
-                      listener.removeAllListeners();
-                    });
-                    this.listeners.clear();
-                  }
-                >>>>>>> REPLACE
-                </diff>
-                </apply_diff>
-                      ]]></tool_use>
+                      <tool_use>Call apply_diff with file_path, old_string, and new_string. Copy the conflict exactly.</tool_use>
                       <explanation>
                         Combined both changes: kept the async/await refactor from main
                         while preserving the memory leak fix (listener tracking and cleanup)
@@ -3311,14 +3210,7 @@ items:
                 </read_file>
                       ]]></tool_use>
                       <!-- Similar process for test file -->
-                      <tool_use><![CDATA[
-                <apply_diff>
-                <path>src/data/processor.test.ts</path>
-                <diff>
-                <!-- Test resolution would go here -->
-                </diff>
-                </apply_diff>
-                      ]]></tool_use>
+                      <tool_use>Call apply_diff with file_path, old_string, and new_string. Copy the conflict exactly.</tool_use>
                     </step>
 
                     <step number="8">

@@ -949,7 +949,7 @@ describe("summarizeConversation", () => {
 		const mockCallArgs = (maybeRemoveImageBlocks as Mock).mock.calls[0][0] as any[]
 		const finalMessage = mockCallArgs[mockCallArgs.length - 1]
 		expect(finalMessage.role).toBe("user")
-		expect(finalMessage.content).toContain("Your task is to create a detailed summary of the conversation")
+		expect(finalMessage.content).toContain("## Constraints & Preferences")
 	})
 
 	it("should include the original first user message in summarization input", async () => {
@@ -1197,7 +1197,7 @@ describe("summarizeConversation", () => {
 			"[Sliding window truncation: 2 messages hidden to reduce context]",
 			"Visible assistant message",
 			"Visible user message",
-			expect.stringContaining("detailed summary of the conversation"),
+			expect.stringContaining("## Constraints & Preferences"),
 		])
 
 		// Non-destructive: the full stored history (hidden messages included) is preserved for rewind.
@@ -1245,7 +1245,7 @@ describe("summarizeConversation", () => {
 			"## Conversation Summary\nPrior summary",
 			"[Sliding window truncation: 1 messages hidden to reduce context]",
 			"Visible post-summary user message",
-			expect.stringContaining("detailed summary of the conversation"),
+			expect.stringContaining("## Constraints & Preferences"),
 		])
 	})
 })

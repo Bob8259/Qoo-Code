@@ -133,6 +133,8 @@
 		}
 	},
 	"info": {
+		"task_complete": "Attività completata",
+		"agent_question": "Domanda: {{question}}",
 		"clipboard_copy": "Messaggio di sistema copiato con successo negli appunti",
 		"custom_storage_path_set": "Percorso di archiviazione personalizzato impostato: {{path}}",
 		"default_storage_path": "Tornato al percorso di archiviazione predefinito",

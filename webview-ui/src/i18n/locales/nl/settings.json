@@ -745,6 +745,10 @@
 			"label": "Tekst-naar-spraak inschakelen",
 			"description": "Indien ingeschakeld, leest Zoo zijn antwoorden hardop voor via tekst-naar-spraak.",
 			"speedLabel": "Snelheid"
+		},
+		"os": {
+			"label": "Besturingssysteemmeldingen tonen",
+			"description": "Indien ingeschakeld, toont Zoo een systeemmelding wanneer een taak is voltooid of een vraag stelt."
 		}
 	},
 	"contextManagement": {

@@ -6888,6 +6888,14 @@ describe("webviewMessageHandler no-floating-promises coverage", () => {
 		expect(provider.log).toHaveBeenCalledWith("Indexing error: Error: boom")
 	})
 
+	it("routes a manual condensation request to the active provider task", async () => {
+		const provider = createProvider()
+
+		await webviewMessageHandler(provider, { type: "condenseTaskContextRequest", text: "task-123" })
+
+		expect(provider.condenseTaskContext).toHaveBeenCalledExactlyOnceWith("task-123")
+	})
+
 	it("covers the changed task-operation happy paths", async () => {
 		const task = {
 			taskId: "task-1",

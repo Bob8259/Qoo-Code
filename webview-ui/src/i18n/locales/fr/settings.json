@@ -746,6 +746,10 @@
 			"label": "Activer la synthèse vocale",
 			"description": "Lorsque cette option est activée, Zoo lira ses réponses à haute voix en utilisant la synthèse vocale.",
 			"speedLabel": "Vitesse"
+		},
+		"os": {
+			"label": "Afficher les notifications du système d'exploitation",
+			"description": "Lorsque cette option est activée, Zoo affiche une notification système quand une tâche se termine ou pose une question."
 		}
 	},
 	"contextManagement": {

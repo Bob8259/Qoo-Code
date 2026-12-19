@@ -569,11 +569,8 @@ export class NativeToolCallParser {
 				break
 
 			case "apply_diff":
-				if (partialArgs.path !== undefined || partialArgs.diff !== undefined) {
-					nativeArgs = {
-						path: partialArgs.path,
-						diff: partialArgs.diff,
-					}
+				if (Object.keys(partialArgs).length > 0) {
+					nativeArgs = { ...partialArgs }
 				}
 				break
 
@@ -885,14 +882,21 @@ export class NativeToolCallParser {
 					}
 					break
 
-				case "apply_diff":
-					if (args.path !== undefined && args.diff !== undefined) {
-						nativeArgs = {
-							path: args.path,
-							diff: args.diff,
-						} as NativeArgsFor<TName>
-					}
+				case "apply_diff": {
+					const keys = Object.keys(args)
+					const legacy =
+						keys.every((key) => ["path", "diff"].includes(key)) &&
+						typeof args.path === "string" &&
+						typeof args.diff === "string"
+					const literal =
+						keys.every((key) => ["file_path", "old_string", "new_string", "replace_all"].includes(key)) &&
+						typeof args.file_path === "string" &&
+						typeof args.old_string === "string" &&
+						typeof args.new_string === "string" &&
+						(args.replace_all === undefined || typeof args.replace_all === "boolean")
+					if (legacy || literal) nativeArgs = args as NativeArgsFor<TName>
 					break
+				}
 
 				case "edit":
 				case "search_and_replace":

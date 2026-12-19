@@ -745,6 +745,10 @@
 			"label": "Text-zu-Sprache aktivieren",
 			"description": "Wenn aktiviert, liest Zoo seine Antworten mit Text-zu-Sprache laut vor.",
 			"speedLabel": "Geschwindigkeit"
+		},
+		"os": {
+			"label": "Betriebssystembenachrichtigungen anzeigen",
+			"description": "Wenn aktiviert, zeigt Zoo eine Systembenachrichtigung an, wenn eine Aufgabe endet oder eine Frage stellt."
 		}
 	},
 	"contextManagement": {

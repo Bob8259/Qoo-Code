@@ -771,6 +771,10 @@
 			"label": "啟用文字轉語音",
 			"description": "啟用後，Zoo 將使用文字轉語音功能朗讀其回應。",
 			"speedLabel": "速度"
+		},
+		"os": {
+			"label": "顯示作業系統通知",
+			"description": "啟用後，Zoo 會在工作完成或提出問題時顯示系統通知。"
 		}
 	},
 	"contextManagement": {

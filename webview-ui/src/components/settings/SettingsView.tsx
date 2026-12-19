@@ -365,6 +365,7 @@ const SettingsView = forwardRef<SettingsViewRef, SettingsViewProps>(({ onDone, t
 		mcpEnabled,
 		soundEnabled,
 		ttsEnabled,
+		notifyOnTaskComplete,
 		ttsSpeed,
 		soundVolume,
 		telemetrySetting,
@@ -750,6 +751,7 @@ const SettingsView = forwardRef<SettingsViewRef, SettingsViewProps>(({ onDone, t
 					soundEnabled: soundEnabled ?? true,
 					soundVolume: soundVolume ?? 0.5,
 					ttsEnabled,
+					notifyOnTaskComplete: notifyOnTaskComplete ?? true,
 					ttsSpeed,
 					enableCheckpoints: enableCheckpoints ?? false,
 					checkpointTimeout: checkpointTimeout ?? DEFAULT_CHECKPOINT_TIMEOUT_SECONDS,
@@ -1383,6 +1385,7 @@ const SettingsView = forwardRef<SettingsViewRef, SettingsViewProps>(({ onDone, t
 								ttsSpeed={ttsSpeed}
 								soundEnabled={soundEnabled}
 								soundVolume={soundVolume}
+								notifyOnTaskComplete={notifyOnTaskComplete}
 								setCachedStateField={setCachedStateField}
 							/>
 						)}

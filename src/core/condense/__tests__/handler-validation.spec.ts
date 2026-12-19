@@ -30,6 +30,34 @@ function createHandler() {
 }
 
 describe("condensation handler validation", () => {
+	it("sends the structured default prompt to the provider", async () => {
+		const handler = createHandler()
+		await summarizeConversation({ messages, apiHandler: handler, systemPrompt: "", taskId: "test" })
+
+		const request = handler.createMessage.mock.calls[0][1].at(-1)?.content
+		expect(typeof request).toBe("string")
+		if (typeof request !== "string") throw new Error("Expected a text prompt")
+		expect(request.match(/^#{2,3} .+$/gm)).toEqual([
+			"## Goal",
+			"## Constraints & Preferences",
+			"## Progress",
+			"### Done",
+			"### In Progress",
+			"### Blocked",
+			"## Key Decisions",
+			"## Next Steps",
+			"## Critical Context",
+			"## Relevant Files",
+		])
+		expect(request).toContain("Keep every section and subsection")
+		expect(request).toContain("Use (none) when there are no items")
+		expect(request).toContain("Use terse bullets")
+		expect(request).toContain("Preserve exact file paths, commands, error strings, and identifiers")
+		expect(request).toContain("Do not mention the summary or compaction process")
+		expect(request).toContain("SYSTEM OPERATION, not a user message")
+		expect(request).not.toContain("<analysis>")
+		expect(request).not.toContain("<summary>")
+	})
 	it("accepts a valid handler and installs its summary", async () => {
 		const handler = createHandler()
 		const result = await summarizeConversation({ messages, apiHandler: handler, systemPrompt: "", taskId: "test" })

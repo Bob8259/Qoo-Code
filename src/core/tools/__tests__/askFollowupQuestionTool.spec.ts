@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 
+vi.mock("../../../utils/system-notification", () => ({
+	notifyTaskAttention: vi.fn(),
+}))
+
+import { notifyTaskAttention } from "../../../utils/system-notification"
 import type { Task } from "../../task/Task"
 import type { ToolUse } from "../../../shared/tools"
 import type { ToolCallbacks } from "../BaseTool"
@@ -24,6 +29,12 @@ describe("AskFollowupQuestionTool", () => {
 		userInputContent = vi.fn().mockResolvedValue(expandedContent)
 		mockTask = {
 			userMessageContent: [],
+			parentTaskId: undefined,
+			providerRef: {
+				deref: vi.fn().mockReturnValue({
+					getState: vi.fn().mockResolvedValue({ notifyOnTaskComplete: true }),
+				}),
+			},
 			consecutiveMistakeCount: 0,
 			recordToolError: vi.fn(),
 			didToolFailInCurrentTurn: false,
@@ -131,6 +142,22 @@ describe("AskFollowupQuestionTool", () => {
 	})
 
 	// ===== Happy path tests =====
+
+	it("notifies for a root task question", async () => {
+		await tool.execute({ question: "What would you like to do?", follow_up: [{ text: "Option A" }] }, mockTask, mockCallbacks)
+
+		expect(notifyTaskAttention).toHaveBeenCalledWith(
+			expect.objectContaining({ message: "info.agent_question" }),
+		)
+	})
+
+	it("does not notify for a child task question", async () => {
+		Object.defineProperty(mockTask, "parentTaskId", { value: "parent-task", configurable: true })
+
+		await tool.execute({ question: "What would you like to do?", follow_up: [{ text: "Option A" }] }, mockTask, mockCallbacks)
+
+		expect(notifyTaskAttention).not.toHaveBeenCalled()
+	})
 
 	it("should ask the user a followup question with suggestions", async () => {
 		const params = {

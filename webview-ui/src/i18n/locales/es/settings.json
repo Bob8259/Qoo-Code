@@ -746,6 +746,10 @@
 			"label": "Habilitar texto a voz",
 			"description": "Cuando está habilitado, Zoo leerá en voz alta sus respuestas usando texto a voz.",
 			"speedLabel": "Velocidad"
+		},
+		"os": {
+			"label": "Mostrar notificaciones del sistema operativo",
+			"description": "Cuando está habilitado, Zoo mostrará una notificación del sistema cuando una tarea termine o haga una pregunta."
 		}
 	},
 	"contextManagement": {

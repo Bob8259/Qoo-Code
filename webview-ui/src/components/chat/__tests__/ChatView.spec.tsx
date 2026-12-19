@@ -1986,4 +1986,99 @@ describe("ChatView - Context Condensing Indicator Tests", () => {
 		await respond("test-task-id")
 		await waitFor(() => expect(input().getAttribute("data-sending-disabled")).toBe("false"))
 	})
+
+	describe("/condense interception", () => {
+		const hydrateActiveTask = async () => {
+			mockPostMessage({
+				currentTaskId: "test-task-id",
+				currentTaskItem: {
+					id: "test-task-id",
+					number: 1,
+					ts: Date.now() - 2000,
+					task: "Initial task",
+				},
+				clineMessages: [{ type: "say", say: "task", ts: Date.now() - 2000, text: "Initial task" }],
+			})
+			await waitFor(() => expect(screen.getByTestId("task-header")).toBeInTheDocument())
+		}
+
+		it.each(["/condense", "  /CONDENSE  "])('condenses "%s" locally and clears the accepted draft', async (command) => {
+			const { getByTestId } = renderChatView()
+			await hydrateActiveTask()
+			vscodePostMessageMock.cleanup()
+
+			const input = getByTestId("chat-textarea").querySelector("input") as HTMLInputElement
+			fireEvent.change(input, { target: { value: command } })
+			fireEvent.keyDown(input, { key: "Enter", code: "Enter" })
+
+			await waitFor(() => {
+				expect(vscode.postMessage).toHaveBeenCalledWith({
+					type: "condenseTaskContextRequest",
+					text: "test-task-id",
+				})
+			})
+			expect(input.value).toBe("")
+			expect(vscode.postMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: "newTask" }))
+			expect(vscode.postMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: "askResponse" }))
+			expect(vscode.postMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: "queueMessage" }))
+		})
+
+		it.each(["no task exists", "sending is disabled"])("preserves the draft when %s", async (state) => {
+			const { getByTestId } = renderChatView()
+			const input = getByTestId("chat-textarea").querySelector("input") as HTMLInputElement
+
+			if (state === "sending is disabled") {
+				mockPostMessage({
+					currentTaskId: "test-task-id",
+					clineMessages: [
+						{ type: "say", say: "task", ts: Date.now() - 1000, text: "Task in progress" },
+						{
+							type: "ask",
+							ask: "tool",
+							ts: Date.now(),
+							text: JSON.stringify({ tool: "readFile", path: "test.txt" }),
+							partial: true,
+						},
+					],
+				})
+				await waitFor(() => expect(input.getAttribute("data-sending-disabled")).toBe("true"))
+			}
+
+			fireEvent.change(input, { target: { value: "/condense" } })
+			fireEvent.keyDown(input, { key: "Enter", code: "Enter" })
+
+			expect(input.value).toBe("/condense")
+			expect(vscode.postMessage).not.toHaveBeenCalledWith(
+				expect.objectContaining({ type: "condenseTaskContextRequest" }),
+			)
+		})
+
+		it("does not duplicate a request before the completion response", async () => {
+			const { getByTestId } = renderChatView()
+			await hydrateActiveTask()
+			vscodePostMessageMock.cleanup()
+			const input = getByTestId("chat-textarea").querySelector("input") as HTMLInputElement
+
+			fireEvent.change(input, { target: { value: "/condense" } })
+			fireEvent.keyDown(input, { key: "Enter", code: "Enter" })
+			fireEvent.change(input, { target: { value: "/condense" } })
+			fireEvent.keyDown(input, { key: "Enter", code: "Enter" })
+
+			expect(vscode.postMessage).toHaveBeenCalledTimes(1)
+			await dispatchExtensionMessage({ type: "condenseTaskContextResponse", text: "test-task-id" })
+		})
+
+		it("does not intercept a normal slash command", async () => {
+			const { getByTestId } = renderChatView()
+			await hydrateActiveTask()
+			vscodePostMessageMock.cleanup()
+			const input = getByTestId("chat-textarea").querySelector("input") as HTMLInputElement
+
+			fireEvent.change(input, { target: { value: "/deploy" } })
+			fireEvent.keyDown(input, { key: "Enter", code: "Enter" })
+
+			await waitFor(() => expect(vscode.postMessage).toHaveBeenCalled())
+			expect(vscode.postMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: "condenseTaskContextRequest" }))
+		})
+	})
 })

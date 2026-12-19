@@ -12,11 +12,19 @@ export interface QueueEvents {
 	drained: [message: QueuedMessage]
 }
 
+export interface QueueFreezeSnapshot {
+	messages: QueuedMessage[]
+	owner: string
+}
+
 export class MessageQueueService extends EventEmitter<QueueEvents> {
 	private _messages: QueuedMessage[]
 	private claimedMessageIds = new Set<string>()
 	private editTokens = new Map<string, number>()
 	private editSeq = 0
+	private freezeOwner: string | undefined
+	private frozenSnapshot: QueueFreezeSnapshot | undefined
+	private inFlightDrainedMessages = new Map<string, { message: QueuedMessage; index: number }>()
 	// Each blocked drain keeps the ids that edits held. See docs/architecture/tla/QueueDrainRetry.tla.
 	private blockedDrains: string[][] = []
 
@@ -37,7 +45,7 @@ export class MessageQueueService extends EventEmitter<QueueEvents> {
 	}
 
 	public addMessage(text: string, images?: string[], segments?: MentionSegment[]): QueuedMessage | undefined {
-		if (!text && !images?.length) {
+		if (this.freezeOwner || (!text && !images?.length)) {
 			return undefined
 		}
 
@@ -56,6 +64,8 @@ export class MessageQueueService extends EventEmitter<QueueEvents> {
 	}
 
 	public removeMessage(id: string): boolean {
+		if (this.freezeOwner) return false
+
 		const { index, message } = this.findMessage(id)
 
 		if (!message) {
@@ -76,6 +86,8 @@ export class MessageQueueService extends EventEmitter<QueueEvents> {
 	 * See docs/architecture/tla/QueueEditRace.tla.
 	 */
 	public beginEdit(id: string): number | undefined {
+		if (this.freezeOwner) return undefined
+
 		const { message } = this.findMessage(id)
 
 		if (!message || (this.claimedMessageIds.has(id) && !this.editTokens.has(id))) {
@@ -96,6 +108,8 @@ export class MessageQueueService extends EventEmitter<QueueEvents> {
 			return false
 		}
 
+		if (this.freezeOwner) return false
+
 		// The editor tags each input event. A diff of the saved text would tag generated text user.
 		message.segments = normalizeSegments(text, segments)
 		message.timestamp = Date.now()
@@ -109,6 +123,8 @@ export class MessageQueueService extends EventEmitter<QueueEvents> {
 	}
 
 	public dequeueMessage(): QueuedMessage | undefined {
+		if (this.freezeOwner) return undefined
+
 		const index = this._messages.findIndex((message) => !this.claimedMessageIds.has(message.id))
 		if (index === -1) {
 			return undefined
@@ -123,6 +139,7 @@ export class MessageQueueService extends EventEmitter<QueueEvents> {
 	 * The "drained" event then sends one of the held messages when its edit ends.
 	 */
 	public drain(): QueuedMessage | undefined {
+		if (this.freezeOwner) return undefined
 		const message = this.dequeueMessage()
 		if (!message && this.editTokens.size > 0) {
 			this.blockedDrains.push([...this.editTokens.keys()])
@@ -132,6 +149,7 @@ export class MessageQueueService extends EventEmitter<QueueEvents> {
 
 	// A blocked drain sends one message of its own ids. It ends when all of them are gone.
 	private serveBlockedDrains(): void {
+		if (this.freezeOwner) return
 		const pending = this.blockedDrains
 		this.blockedDrains = []
 		for (const ids of pending) {
@@ -151,6 +169,8 @@ export class MessageQueueService extends EventEmitter<QueueEvents> {
 	}
 
 	public claimNextMessage(): QueuedMessage | undefined {
+		if (this.freezeOwner) return undefined
+
 		const message = this._messages.find((candidate) => !this.claimedMessageIds.has(candidate.id))
 		if (message) {
 			this.claimedMessageIds.add(message.id)
@@ -158,11 +178,121 @@ export class MessageQueueService extends EventEmitter<QueueEvents> {
 		return message
 	}
 
+	/** Claims a specific queued message. The returned token must be presented by the owner when it commits. */
+	public claimMessage(id: string): number | undefined {
+		if (this.freezeOwner || this.claimedMessageIds.has(id)) return undefined
+		const { message } = this.findMessage(id)
+		if (!message) return undefined
+		const token = ++this.editSeq
+		this.claimedMessageIds.add(id)
+		this.editTokens.set(id, token)
+		return token
+	}
+
+	/** Freezes the entire queue and returns a deep snapshot owned by `owner`. */
+	public freeze(owner: string): QueueFreezeSnapshot | undefined {
+		if (
+			this.freezeOwner ||
+			this.claimedMessageIds.size > 0 ||
+			this.editTokens.size > 0 ||
+			this.blockedDrains.length > 0 ||
+			this.inFlightDrainedMessages.size > 0
+		) {
+			return undefined
+		}
+		const snapshot: QueueFreezeSnapshot = {
+			owner,
+			messages: this._messages.map((message) => ({
+				...message,
+				images: message.images ? [...message.images] : undefined,
+				segments: message.segments ? message.segments.map((segment) => ({ ...segment })) : undefined,
+			})),
+		}
+		this.freezeOwner = owner
+		this.frozenSnapshot = snapshot
+		return snapshot
+	}
+
+	/** Releases a freeze without mutating the authoritative queue. */
+	public releaseFreeze(owner: string): boolean {
+		if (this.freezeOwner !== owner) return false
+		this.freezeOwner = undefined
+		this.frozenSnapshot = undefined
+		return true
+	}
+
+	/** Restores an owned frozen snapshot, or replaces a fresh queue from a handoff snapshot. */
+	public restoreSnapshot(owner: string, messages?: QueuedMessage[]): boolean {
+		if (this.freezeOwner ? this.freezeOwner !== owner :
+			this._messages.length > 0 || this.claimedMessageIds.size > 0 || this.editTokens.size > 0 ||
+			this.blockedDrains.length > 0 || this.inFlightDrainedMessages.size > 0) return false
+		const source = messages ?? this.frozenSnapshot?.messages
+		if (!source) return false
+		this._messages = source.map((message) => ({
+			...message,
+			images: message.images ? [...message.images] : undefined,
+			segments: message.segments ? message.segments.map((segment) => ({ ...segment })) : undefined,
+		}))
+		this.claimedMessageIds.clear()
+		this.editTokens.clear()
+		this.blockedDrains = []
+		this.inFlightDrainedMessages.clear()
+		if (this.freezeOwner === owner) {
+			this.freezeOwner = undefined
+			this.frozenSnapshot = undefined
+		}
+		this.emit("stateChanged", this._messages)
+		return true
+	}
+
+	public getFrozenSnapshot(owner: string): QueueFreezeSnapshot | undefined {
+		if (this.freezeOwner !== owner || !this.frozenSnapshot) return undefined
+		return {
+			owner,
+			messages: this.frozenSnapshot.messages.map((message) => ({
+				...message,
+				images: message.images ? [...message.images] : undefined,
+				segments: message.segments ? message.segments.map((segment) => ({ ...segment })) : undefined,
+			})),
+		}
+	}
+
+	/** Starts an asynchronous drain consumer and reserves the drained message for freeze checks. */
+	public drainForConsumer(): QueuedMessage | undefined {
+		if (this.freezeOwner || this.inFlightDrainedMessages.size > 0) return undefined
+		const nextIndex = this._messages.findIndex((message) => !this.claimedMessageIds.has(message.id))
+		const message = this.drain()
+		if (message) {
+			this.inFlightDrainedMessages.set(message.id, { message, index: Math.max(0, nextIndex) })
+		}
+		return message
+	}
+
+	/** Marks a drained message as fully handed to its consumer. */
+	public completeDrain(messageId: string): boolean {
+		return this.inFlightDrainedMessages.delete(messageId)
+	}
+
+	/** Requeues an in-flight message when its asynchronous consumer fails. */
+	public requeueDrain(messageId: string): boolean {
+		const inFlight = this.inFlightDrainedMessages.get(messageId)
+		if (!inFlight) return false
+		if (this._messages.some((message) => message.id === messageId)) return false
+		this._messages.splice(Math.min(inFlight.index, this._messages.length), 0, inFlight.message)
+		this.inFlightDrainedMessages.delete(messageId)
+		this.emit("stateChanged", this._messages)
+		return true
+	}
+
 	/**
 	 * Makes a claimed message available to a later consumer without removing it.
 	 * Durable consumers must use removeMessage() only after their persistence write succeeds.
 	 */
-	public releaseMessage(messageId: string): boolean {
+	public releaseMessage(messageId: string, token?: number): boolean {
+		const editToken = this.editTokens.get(messageId)
+		if (editToken !== undefined && editToken !== token) return false
+		if (token !== undefined && editToken !== token) return false
+		this.editTokens.delete(messageId)
 		const released = this.claimedMessageIds.delete(messageId)
 		if (released) {
 			this.serveBlockedDrains()
@@ -192,10 +322,15 @@ export class MessageQueueService extends EventEmitter<QueueEvents> {
 	}
 
 	public dispose(): void {
-		this._messages = []
+		// A frozen snapshot is authoritative for an in-flight steering handoff. Keep it
+		// available after task disposal so the provider can restore it on the replacement task.
+		if (!this.freezeOwner) {
+			this._messages = []
+		}
 		this.claimedMessageIds.clear()
 		this.editTokens.clear()
 		this.blockedDrains = []
+		this.inFlightDrainedMessages.clear()
 		this.removeAllListeners()
 	}
 }

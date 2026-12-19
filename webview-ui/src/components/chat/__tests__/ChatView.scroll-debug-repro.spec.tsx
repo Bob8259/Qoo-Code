@@ -20,6 +20,7 @@ interface ExtensionStateMessage {
 		alwaysAllowExecute: boolean
 		cloudIsAuthenticated: boolean
 		telemetrySetting: "enabled" | "disabled" | "unset"
+		currentTaskId?: string
 	}
 }
 
@@ -238,12 +239,13 @@ const resolveFollowOutput = (isAtBottom: boolean): "auto" | false => {
 	return followOutput === "auto" ? "auto" : false
 }
 
-const postState = (clineMessages: ClineMessage[]) => {
+const postState = (clineMessages: ClineMessage[], currentTaskId?: string) => {
 	const message: ExtensionStateMessage = {
 		type: "state",
 		state: {
 			version: "1.0.0",
 			clineMessages,
+			currentTaskId,
 			taskHistory: [],
 			shouldShowAnnouncement: false,
 			allowedCommands: [],
@@ -385,6 +387,71 @@ describe("ChatView scroll behavior regression coverage", () => {
 	afterEach(() => {
 		vi.clearAllTimers()
 		vi.useRealTimers()
+	})
+
+	it("navigates delivered feedback without changing the draft or sending it", async () => {
+		const messages: ClineMessage[] = [
+			{ type: "say", say: "text", ts: 10, text: "task" },
+			{ type: "say", say: "user_feedback", ts: 11, text: "first" },
+			{ type: "ask", ask: "followup", ts: 12, text: "question" },
+			{ type: "say", say: "user_feedback", ts: 13, images: ["data:image/png;base64,abc"] },
+			{ type: "say", say: "user_feedback", ts: 14, text: "   " },
+		]
+		await hydrate(2, messages)
+		const input = document.querySelector("input")
+		expect(input).toBeTruthy()
+		fireEvent.change(input!, { target: { value: "draft" } })
+		const button = document.querySelector<HTMLButtonElement>(
+			"button[aria-label='chat:scrollToPreviousUserMessage']",
+		)
+		expect(button?.type).toBe("button")
+		vi.mocked(vscode.postMessage).mockClear()
+		fireEvent.click(button!)
+		expect(harness.scrollToIndexArgs.at(-1)).toMatchObject({ index: 2, align: "center", behavior: "smooth" })
+		fireEvent.click(button!)
+		expect(harness.scrollToIndexArgs.at(-1)).toMatchObject({ index: 0 })
+		fireEvent.click(button!)
+		expect(harness.scrollToIndexArgs.at(-1)).toMatchObject({ index: 0 })
+		expect(input?.value).toBe("draft")
+		expect(vscode.postMessage).not.toHaveBeenCalled()
+	})
+
+	it("tracks identity through transcript changes and resets for another task", async () => {
+		const task: ClineMessage = { type: "say", say: "text", ts: 100, text: "task" }
+		const first: ClineMessage = { type: "say", say: "user_feedback", ts: 101, text: "first" }
+		const second: ClineMessage = { type: "say", say: "user_feedback", ts: 102, text: "second" }
+		await hydrate(2, [task, first, second])
+		const button = document.querySelector<HTMLButtonElement>(
+			"button[aria-label='chat:scrollToPreviousUserMessage']",
+		)!
+		fireEvent.click(button)
+		expect(harness.scrollToIndexArgs.at(-1)).toMatchObject({ index: 1 })
+		await act(async () =>
+			postState([
+				task,
+				{ type: "say", say: "text", ts: 99, text: "inserted" },
+				first,
+				second,
+				{ type: "say", say: "user_feedback", ts: 103, text: "new" },
+			]),
+		)
+		fireEvent.click(button)
+		expect(harness.scrollToIndexArgs.at(-1)).toMatchObject({ index: 1 })
+		await act(async () => postState([task, first, second], "delegated-task"))
+		fireEvent.click(button)
+		expect(harness.scrollToIndexArgs.at(-1)).toMatchObject({ index: 1 })
+		await act(async () => postState([task, first], "parent-task"))
+		fireEvent.click(button)
+		expect(harness.scrollToIndexArgs.at(-1)).toMatchObject({ index: 0 })
+	})
+
+	it("hides navigation when there is no eligible feedback", async () => {
+		await hydrate(2, [
+			{ type: "say", say: "text", ts: 200, text: "initial task" },
+			{ type: "say", say: "user_feedback", ts: 201, text: " " },
+			{ type: "ask", ask: "followup", ts: 202, text: "question" },
+		])
+		expect(document.querySelector("button[aria-label='chat:scrollToPreviousUserMessage']")).toBeNull()
 	})
 
 	it("existing-task entry does not set a top-most initial anchor", async () => {

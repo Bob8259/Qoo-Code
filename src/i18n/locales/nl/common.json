@@ -132,6 +132,8 @@
 		}
 	},
 	"info": {
+		"task_complete": "Taak voltooid",
+		"agent_question": "Vraag: {{question}}",
 		"clipboard_copy": "Systeemprompt succesvol gekopieerd naar klembord",
 		"custom_storage_path_set": "Aangepast opslagpad ingesteld: {{path}}",
 		"default_storage_path": "Terug naar standaard opslagpad",

@@ -80,6 +80,6 @@ describe("QueuedMessages editing", () => {
 		},
 	])("sends the right segments after $label", ({ message, steps, text, segments }) => {
 		const onUpdate = edit(message, steps)
-		expect(onUpdate).toHaveBeenCalledWith(0, text, segments)
+		expect(onUpdate).toHaveBeenCalledWith(message.id, text, segments)
 	})
 })

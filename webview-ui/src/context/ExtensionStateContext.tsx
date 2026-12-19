@@ -23,6 +23,7 @@ import {
 	RouterModelsMessageType,
 	ORGANIZATION_ALLOW_ALL,
 	DEFAULT_CHECKPOINT_TIMEOUT_SECONDS,
+	DEFAULT_NOTIFY_ON_TASK_COMPLETE,
 	DEFAULT_DIFF_FUZZY_THRESHOLD,
 	DEFAULT_WRITE_DELAY_MS,
 } from "@roo-code/types"
@@ -252,6 +253,7 @@ export const createInitialExtensionState = (): ExtensionState => ({
 	deniedCommands: [],
 	allowedReadFiles: [],
 	allowedWriteFiles: [],
+	notifyOnTaskComplete: DEFAULT_NOTIFY_ON_TASK_COMPLETE,
 	soundEnabled: false,
 	soundVolume: 0.5,
 	ttsEnabled: false,

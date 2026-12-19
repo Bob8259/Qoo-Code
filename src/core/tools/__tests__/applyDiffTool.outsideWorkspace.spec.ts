@@ -7,6 +7,7 @@ import type { ClineSayTool } from "@roo-code/types"
 
 import type { ToolUse } from "../../../shared/tools"
 import { isPathOutsideWorkspace } from "../../../utils/pathUtils"
+import { fileExistsAtPath } from "../../../utils/fs"
 import { checkAutoApproval } from "../../auto-approval"
 import { baseState } from "../../auto-approval/__tests__/fixtures"
 import type { Task } from "../../task/Task"
@@ -153,6 +154,96 @@ describe("ApplyDiffTool isOutsideWorkspace", () => {
 		applyDiffTool.resetPartialState()
 		vi.mocked(fs.readFile).mockResolvedValue("old\n")
 		askApproval = vi.fn<ToolCallbacks["askApproval"]>().mockResolvedValue(true)
+	})
+
+	it.each([
+		{ content: "old\r\nend\r\n", old: "old", replacement: "$&", expected: "$&\r\nend\r\n" },
+		{ content: "<<<<<<<" + " SEARCH\n", old: "<<<<<<<" + " SEARCH", replacement: "done", expected: "done\n" },
+		{ content: "a.* a.*\n", old: "a.*", replacement: "", expected: " \n", replaceAll: true },
+	])(
+		"applies literal replacement and preserves file content",
+		async ({ content, old, replacement, expected, replaceAll }) => {
+			vi.mocked(fs.readFile).mockResolvedValue(content)
+			const task = createTask()
+			await applyDiffTool.execute(
+				{ file_path: INSIDE_PATH, old_string: old, new_string: replacement, replace_all: replaceAll },
+				task,
+				{
+					askApproval,
+					handleError: vi.fn(),
+					pushToolResult: vi.fn(),
+					toolCallId: "test",
+				},
+			)
+			expect(task.diffViewProvider.update).toHaveBeenCalledWith(expected, true, true)
+			expect(askApproval).toHaveBeenCalledOnce()
+			expect(task.fileContextTracker.trackFileContext).toHaveBeenCalled()
+		},
+	)
+
+	it.each([
+		{ old: "old", replacement: "new", content: "old old" },
+		{ old: "aa", replacement: "x", content: "aaa" },
+		{ old: "missing", replacement: "new", content: "old" },
+		{ old: "", replacement: "new", content: "old" },
+		{ old: "old", replacement: "old", content: "old" },
+	])("rejects invalid or ambiguous literal replacements", async ({ old, replacement, content }) => {
+		vi.mocked(fs.readFile).mockResolvedValue(content)
+		const task = createTask()
+		const pushToolResult = vi.fn()
+		await applyDiffTool.execute({ file_path: INSIDE_PATH, old_string: old, new_string: replacement }, task, {
+			askApproval,
+			handleError: vi.fn(),
+			pushToolResult,
+			toolCallId: "test",
+		})
+		expect(askApproval).not.toHaveBeenCalled()
+		expect(pushToolResult).toHaveBeenCalled()
+	})
+
+	it.each([
+		{ path: INSIDE_PATH, diff: DIFF, file_path: INSIDE_PATH },
+		{ file_path: INSIDE_PATH, old_string: "old", new_string: "new", extra: true },
+		{ path: INSIDE_PATH },
+	])("rejects mixed or malformed arguments before approval", async (params) => {
+		const task = createTask()
+		const pushToolResult = vi.fn()
+		// Exercise malformed runtime input that the static native argument type excludes.
+		await applyDiffTool.execute(params as unknown as Parameters<typeof applyDiffTool.execute>[0], task, {
+			askApproval,
+			handleError: vi.fn(),
+			pushToolResult,
+			toolCallId: "test",
+		})
+		expect(pushToolResult).toHaveBeenCalled()
+		expect(askApproval).not.toHaveBeenCalled()
+		expect(task.diffViewProvider.open).not.toHaveBeenCalled()
+	})
+
+	it("does not create a missing file", async () => {
+		vi.mocked(fileExistsAtPath).mockResolvedValueOnce(false)
+		const task = createTask()
+		await applyDiffTool.execute({ file_path: INSIDE_PATH, old_string: "old", new_string: "new" }, task, {
+			askApproval,
+			handleError: vi.fn(),
+			pushToolResult: vi.fn(),
+			toolCallId: "test",
+		})
+		expect(askApproval).not.toHaveBeenCalled()
+		expect(task.diffViewProvider.open).not.toHaveBeenCalled()
+	})
+
+	it("reverts a rejected literal edit", async () => {
+		askApproval.mockResolvedValue(false)
+		const task = createTask()
+		await applyDiffTool.execute({ file_path: INSIDE_PATH, old_string: "old", new_string: "new" }, task, {
+			askApproval,
+			handleError: vi.fn(),
+			pushToolResult: vi.fn(),
+			toolCallId: "test",
+		})
+		expect(task.diffViewProvider.revertChanges).toHaveBeenCalled()
+		expect(task.diffViewProvider.saveChanges).not.toHaveBeenCalled()
 	})
 
 	describe.each(approvalPaths)("approval payload ($name)", ({ preventFocusDisruption }) => {

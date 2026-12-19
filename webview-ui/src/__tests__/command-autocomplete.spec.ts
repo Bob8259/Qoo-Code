@@ -3,6 +3,7 @@ import type { TFunction } from "i18next"
 import type { Command } from "@roo-code/types"
 
 import { getContextMenuOptions, ContextMenuOptionType } from "../utils/context-mentions"
+import { CONDENSE_COMMAND, isCondenseCommand } from "../components/chat/chatCommands"
 
 const t = ((key: string) => key) as TFunction
 
@@ -126,6 +127,31 @@ describe("Command Autocomplete", () => {
 			// Should match 'test-suite'
 			const commandNames = options.map((option) => option.value)
 			expect(commandNames).toContain("test-suite")
+		})
+	})
+
+	describe("built-in condense command", () => {
+		it("appears in slash command suggestions", () => {
+			const options = getContextMenuOptions(t, "/con", null, mockQueryItems, [], [], [CONDENSE_COMMAND])
+
+			expect(options).toContainEqual({
+				type: ContextMenuOptionType.SectionHeader,
+				label: "chat:contextMenu.commands",
+			})
+			expect(options).toContainEqual({
+				type: ContextMenuOptionType.Command,
+				value: "condense",
+				slashCommand: "/condense",
+				description: "Condense the current conversation context",
+		})
+		})
+
+		it.each(["/condense", " /CONDENSE ", "\t/Condense\n"])('accepts trimmed case-insensitive input "%s"', (input) => {
+			expect(isCondenseCommand(input)).toBe(true)
+		})
+
+		it.each(["/condense now", "message /condense", "/compact"])('does not intercept ordinary input "%s"', (input) => {
+			expect(isCondenseCommand(input)).toBe(false)
 		})
 	})
 

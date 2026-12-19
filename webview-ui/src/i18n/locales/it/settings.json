@@ -746,6 +746,10 @@
 			"label": "Abilita sintesi vocale",
 			"description": "Quando abilitato, Zoo leggerà ad alta voce le sue risposte utilizzando la sintesi vocale.",
 			"speedLabel": "Velocità"
+		},
+		"os": {
+			"label": "Mostra notifiche del sistema operativo",
+			"description": "Quando abilitato, Zoo mostrerà una notifica di sistema quando un'attività termina o pone una domanda."
 		}
 	},
 	"contextManagement": {

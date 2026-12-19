@@ -144,6 +144,7 @@ import { joinSegments, normalizeSegments, trimSegments } from "../../shared/ment
 import { expandUserMentions, wrapUserMessage } from "../mentions/processUserContentMentions"
 import { getMessagesSinceLastSummary, summarizeConversation, getEffectiveApiHistory } from "../condense"
 import { MessageQueueService } from "../message-queue/MessageQueueService"
+import type { SteeringHandoff } from "../message-queue/SteeringHandoffStore"
 import { type AutoDenyDetail, AutoApprovalHandler, checkAutoApproval } from "../auto-approval"
 import { MessageManager } from "../message-manager"
 import { validateAndFixToolResultIds } from "./validateToolResultIds"
@@ -226,10 +227,9 @@ export function isBlanketDenyEngaged(
 }
 
 function queuedResponseForAsk(type: ClineAsk, text?: string): QueuedAskResolution | undefined {
-	if (type === "command_output") {
-		return undefined
+	if (type === "completion_result") {
+		return { response: "messageResponse", requiresDurableAck: true }
 	}
-
 	if (type === "tool") {
 		try {
 			const tool = JSON.parse(text || "{}") as { tool?: string }
@@ -237,16 +237,10 @@ function queuedResponseForAsk(type: ClineAsk, text?: string): QueuedAskResolutio
 				return { response: "messageResponse", requiresDurableAck: true }
 			}
 		} catch {
-			// Malformed tool asks retain the existing approve-with-feedback behavior.
+			// An unknown tool ask cannot consume queued feedback.
 		}
-
-		return { response: "yesButtonClicked", requiresDurableAck: false }
 	}
-	if (type === "command" || type === "use_mcp_server") {
-		return { response: "yesButtonClicked", requiresDurableAck: false }
-	}
-
-	return { response: "messageResponse", requiresDurableAck: type === "completion_result" }
+	return undefined
 }
 
 const FORCED_CONTEXT_REDUCTION_PERCENT = 75 // Keep 75% of context (remove 25%) on context window errors
@@ -734,6 +728,7 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 	// Initial status for the task's history item (set at creation time to avoid race conditions)
 	private readonly initialStatus?: "active" | "delegated" | "completed" | "interrupted"
 	private pendingAction?: PendingTaskAction
+	private steeringHandoff?: SteeringHandoff
 
 	// MessageManager for high-level message operations (lazy initialized)
 	private _messageManager?: MessageManager
@@ -1519,6 +1514,19 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 				)
 			}
 		}
+		if (this.steeringHandoff && message.role === "user") {
+			if (!saved) {
+				throw new Error(
+					`[Task#addToApiConversationHistory] steering history write failed for ${this.taskId}.${this.instanceId}`,
+				)
+			}
+			const provider = this.providerRef.deref()
+			const handoff = this.steeringHandoff
+			if (!provider || !(await provider.commitSteeringHandoff(this, handoff))) {
+				throw new Error(`[Task#addToApiConversationHistory] steering handoff commit failed for ${this.taskId}.${this.instanceId}`)
+			}
+			this.steeringHandoff = undefined
+		}
 		if (message.role === "assistant") {
 			this.assistantMessageSavedToHistory = saved
 			this.resolveAssistantMessagePersistence(saved)
@@ -2011,7 +2019,8 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 		// while the policy would have auto-answered it — holding a prompt no user
 		// has to see and stalling a hands-free session. Leaving the message
 		// unclaimed lets the policy decision stand and keeps the message queued.
-		const queueMayAnswerThisAsk = !(blanketDenyEngaged && type === "command")
+		const queueMayAnswerThisAsk =
+			queuedResponseForAsk(type, text) !== undefined && !(blanketDenyEngaged && type === "command")
 		// A queued message must not short-circuit protected asks (e.g.
 		// DCG-blocked commands): claiming one here skips checkAutoApproval, and
 		// the drain below would auto-approve what protection intentionally
@@ -2199,7 +2208,7 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 		const isMessageQueued = !this.messageQueueService.isEmpty()
 		// Keep queued user messages intact during command_output asks. Those asks
 		// are terminal flow-control, not conversational turns.
-		const shouldDrainQueuedMessageForAsk = type !== "command_output"
+		const shouldDrainQueuedMessageForAsk = queueMayAnswerThisAsk
 		const isStatusMutable = !partial && isBlocking && !isMessageQueued && approval.decision === "ask"
 
 		let queuedMessageId: string | undefined
@@ -2348,7 +2357,7 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 			} else {
 				queuedMessageId = this.handleQueuedAskResponse(queuedMessage, queuedAskResolution)
 			}
-		} else if (shouldDrainQueuedMessageForAsk && isMessageQueued) {
+		} else if (isMessageQueued) {
 			// The claim gate (per-turn latch, or blanket deny engaged for a command
 			// ask) left the queued message untouched. If the policy still leaves the
 			// prompt pending, the non-empty queue keeps `isStatusMutable` false, so
@@ -2890,9 +2899,6 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 			{ isNonInteractive: true } /* options */,
 			contextCondense,
 		)
-
-		// Process any queued messages after condensing completes
-		this.processQueuedMessages()
 	}
 
 	async say(
@@ -3314,6 +3320,31 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 			// the task first.
 			this.hydrateApiConversationHistory(savedApiConversationHistory)
 			await this.settleInterruptedCreateSubtaskBeforeReplay()
+
+			const provider = this.providerRef.deref()
+			const steeringHandoff = provider ? await provider.getSteeringHandoff(this.taskId, this.instanceId) : undefined
+			if (steeringHandoff) {
+				this.steeringHandoff = steeringHandoff
+				const existingHistory = await this.getSavedApiConversationHistory()
+				this.hydrateApiConversationHistory(existingHistory)
+				if (steeringHandoff.phase === "history-committed") {
+					this.messageQueueService.removeMessage(steeringHandoff.selectedMessage.id)
+					await this.initiateTaskLoop([])
+				} else {
+					const selectedText = steeringHandoff.editedText ?? steeringHandoff.selectedMessage.text
+					const selectedImages = steeringHandoff.selectedMessage.images
+					const selectedSegments = steeringHandoff.segments ?? steeringHandoff.selectedMessage.segments
+					const content = await this.userInputContent(selectedText, selectedSegments)
+					const blocks: Anthropic.Messages.ContentBlockParam[] = [
+						...content,
+						...(selectedImages?.length ? formatResponse.imageBlocks(selectedImages) : []),
+					]
+					if (blocks.length === 0) blocks.push({ type: "text", text: "[TASK RESUMPTION] Resuming task..." })
+					await this.initiateTaskLoop(blocks)
+				}
+				if (provider) await provider.settleSteeringHandoff(this.taskId, steeringHandoff.operationId)
+				return
+			}
 			if (
 				this.pendingAction &&
 				this.apiConversationHistory.some(
@@ -6678,9 +6709,12 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 
 	private submitQueuedMessage(queued: QueuedMessage): void {
 		setTimeout(() => {
-			this.submitUserMessage(queued.text, queued.images, undefined, undefined, queued.segments).catch((err) =>
-				console.error(`[Task] Failed to submit queued message:`, err),
-			)
+			this.submitUserMessage(queued.text, queued.images, undefined, undefined, queued.segments)
+				.catch((err) => {
+					console.error(`[Task] Failed to submit queued message:`, err)
+					this.messageQueueService.requeueDrain(queued.id)
+				})
+				.finally(() => this.messageQueueService.completeDrain(queued.id))
 		}, 0)
 	}
 
@@ -6694,7 +6728,7 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 	public processQueuedMessages(): void {
 		try {
 			if (!this.messageQueueService.isEmpty()) {
-				const queued = this.messageQueueService.drain()
+				const queued = this.messageQueueService.drainForConsumer()
 				if (queued) {
 					this.submitQueuedMessage(queued)
 				}

@@ -131,6 +131,8 @@
 		}
 	},
 	"info": {
+		"task_complete": "Tugas selesai",
+		"agent_question": "Pertanyaan: {{question}}",
 		"clipboard_copy": "System prompt berhasil disalin ke clipboard",
 		"custom_storage_path_set": "Path penyimpanan kustom diatur: {{path}}",
 		"default_storage_path": "Kembali menggunakan path penyimpanan default",

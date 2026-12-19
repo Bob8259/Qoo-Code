@@ -138,7 +138,16 @@ export type NativeToolArgs = {
 	read_command_output: { artifact_id: string; search?: string; offset?: number; limit?: number }
 	attempt_completion: { result: string }
 	execute_command: { command: string; cwd?: string; timeout?: number | null }
-	apply_diff: { path: string; diff: string }
+	apply_diff:
+		| { path: string; diff: string; file_path?: never; old_string?: never; new_string?: never; replace_all?: never }
+		| {
+				file_path: string
+				old_string: string
+				new_string: string
+				replace_all?: boolean
+				path?: never
+				diff?: never
+		  }
 	edit: { file_path: string; old_string: string; new_string: string; replace_all?: boolean }
 	search_and_replace: { file_path: string; old_string: string; new_string: string; replace_all?: boolean }
 	search_replace: { file_path: string; old_string: string; new_string: string }

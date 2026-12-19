@@ -88,6 +88,7 @@ describe("ApplyPatchTool.execute - delete file success path", () => {
 		expect(mockPushToolResult).toHaveBeenCalledWith(expect.stringContaining("Successfully deleted"))
 		expect(mockTask.didEditFile).toBe(true)
 		expect(mockHandleError).not.toHaveBeenCalled()
+		expect(mockTask.processQueuedMessages).not.toHaveBeenCalled()
 
 		// Usage is recorded once at the central presentAssistantMessage
 		// attribution point, not locally by the handler.

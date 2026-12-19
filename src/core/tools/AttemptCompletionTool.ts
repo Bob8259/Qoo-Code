@@ -7,6 +7,7 @@ import { formatResponse } from "../prompts/responses"
 import { Package } from "../../shared/package"
 import type { ToolUse } from "../../shared/tools"
 import { t } from "../../i18n"
+import { notifyTaskAttention } from "../../utils/system-notification"
 
 import { BaseTool, ToolCallbacks } from "./BaseTool"
 import { sanitizeToolUseId } from "../../utils/tool-id"
@@ -89,6 +90,15 @@ export class AttemptCompletionTool extends BaseTool<"attempt_completion"> {
 			task.consecutiveMistakeCount = 0
 
 			await task.say("completion_result", result, undefined, false)
+
+			if (!task.parentTaskId) {
+				notifyTaskAttention({
+					provider: task.providerRef?.deref(),
+					title: Package.outputChannel,
+					message: t("common:info.task_complete"),
+					dedupeKey: `completion:${task.taskId}:${callbacks.toolCallId}`,
+				})
+			}
 
 			// Whether this attempt_completion call is a stale replay of an already-completed
 			// subtask (user revisiting it from history) rather than a live model-initiated

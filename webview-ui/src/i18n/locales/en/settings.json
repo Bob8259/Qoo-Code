@@ -818,6 +818,10 @@
 			"label": "Enable text-to-speech",
 			"description": "When enabled, Zoo will read aloud its responses using text-to-speech.",
 			"speedLabel": "Speed"
+		},
+		"os": {
+			"label": "Show operating-system notifications",
+			"description": "When enabled, Zoo will show a system notification when a task finishes or asks a question."
 		}
 	},
 	"contextManagement": {

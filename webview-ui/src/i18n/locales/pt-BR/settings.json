@@ -746,6 +746,10 @@
 			"label": "Ativar texto para fala",
 			"description": "Quando ativado, o Zoo lerá em voz alta suas respostas usando texto para fala.",
 			"speedLabel": "Velocidade"
+		},
+		"os": {
+			"label": "Mostrar notificações do sistema operacional",
+			"description": "Quando ativado, o Zoo mostrará uma notificação do sistema quando uma tarefa terminar ou fizer uma pergunta."
 		}
 	},
 	"contextManagement": {

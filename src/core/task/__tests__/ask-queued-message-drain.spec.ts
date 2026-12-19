@@ -40,28 +40,16 @@ describe("Task.ask queued message drain", () => {
 		})
 	}
 
-	it("consumes queued message while blocked on followup ask", async () => {
-		const task = await createTask()
-
-		const askPromise = task.ask("followup", "Q?", false)
-
-		// Simulate webview queuing the user's selection text while the ask is pending.
-		;(task as any).messageQueueService.addMessage("picked answer")
-
-		const result = await askPromise
-		expect(result.response).toBe("messageResponse")
-		expect(result.text).toBe("picked answer")
-	})
-
-	it("forwards the queued message segments to the ask response", async () => {
+	it.each(["before", "during"])("keeps follow-up feedback queued when added %s the ask", async (timing) => {
 		const task = await createTask()
 		const segments = [{ text: "@/a", source: "user" as const }]
-
+		if (timing === "before") task.messageQueueService.addMessage("@/a", ["image"], segments)
 		const askPromise = task.ask("followup", "Q?", false)
-		task.messageQueueService.addMessage("@/a", undefined, segments)
-
-		const result = await askPromise
-		expect(result.segments).toEqual(segments)
+		if (timing === "during") task.messageQueueService.addMessage("@/a", ["image"], segments)
+		await new Promise((resolve) => setTimeout(resolve, 250))
+		task.handleWebviewAskResponse("messageResponse", "direct answer")
+		expect(await askPromise).toMatchObject({ response: "messageResponse", text: "direct answer" })
+		expect(task.messageQueueService.claimNextMessage()).toMatchObject({ text: "@/a", images: ["image"], segments })
 	})
 
 	it("does not consume queued messages for command_output asks", async () => {
@@ -114,28 +102,19 @@ describe("Task.ask queued message drain", () => {
 		expect(task.messageQueueService.isEmpty()).toBe(true)
 	})
 
-	it("preserves approve-with-feedback behavior for ordinary tool asks", async () => {
-		const task = await createTask()
-		task.messageQueueService.addMessage("Use this context")
-
-		const result = await task.ask("tool", JSON.stringify({ tool: "readFile" }), false)
-
-		expect(result).toMatchObject({ response: "yesButtonClicked", text: "Use this context" })
-		expect(task.messageQueueService.isEmpty()).toBe(true)
-	})
-
 	it.each([
+		["tool", JSON.stringify({ tool: "readFile" })],
 		["command", "npm test"],
 		["use_mcp_server", "{}"],
 		["tool", "not-json"],
-	] as const)("preserves approve-with-feedback behavior for %s asks", async (type, text) => {
+	] as const)("keeps queued feedback through an explicit %s approval", async (type, text) => {
 		const task = await createTask()
 		task.messageQueueService.addMessage("Approval context")
-
-		const result = await task.ask(type, text, false)
-
-		expect(result).toMatchObject({ response: "yesButtonClicked", text: "Approval context" })
-		expect(task.messageQueueService.isEmpty()).toBe(true)
+		const ask = task.ask(type, text, false)
+		await new Promise((resolve) => setTimeout(resolve, 250))
+		task.approveAsk()
+		expect(await ask).toMatchObject({ response: "yesButtonClicked", text: undefined })
+		expect(task.messageQueueService.claimNextMessage()?.text).toBe("Approval context")
 	})
 
 	it("does not auto-approve a protected command ask from a queued message", async () => {

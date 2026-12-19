@@ -5,6 +5,7 @@ import type { ProviderSettings, ProviderSettingsEntry } from "./provider-setting
 import type { HistoryItem } from "./history.js"
 import type { ModeConfig, PromptComponent } from "./mode.js"
 import type { Experiments } from "./experiment.js"
+import { mentionSegmentSchema } from "./message.js"
 import type { ClineMessage, MentionSegment, QueuedMessage } from "./message.js"
 import type { MarketplaceItem, MarketplaceInstalledMetadata, InstallMarketplaceItemOptions } from "./marketplace.js"
 import type { TodoItem } from "./todo.js"
@@ -343,6 +344,7 @@ export type ExtensionState = Pick<
 	| "ttsSpeed"
 	| "soundEnabled"
 	| "soundVolume"
+	| "notifyOnTaskComplete"
 	| "terminalOutputPreviewSize"
 	| "terminalShellIntegrationTimeout"
 	| "terminalShellIntegrationDisabled"
@@ -392,6 +394,7 @@ export type ExtensionState = Pick<
 	version: string
 	clineMessages: ClineMessage[]
 	currentTaskId?: string
+	currentTaskInstanceId?: string
 	currentTaskItem?: HistoryItem
 	currentTaskTodos?: TodoItem[] // Initial todos for the current task
 	apiConfiguration: ProviderSettings
@@ -576,6 +579,17 @@ export const editQueuedMessagePayloadSchema = z.object({
 
 export type EditQueuedMessagePayload = z.infer<typeof editQueuedMessagePayloadSchema>
 
+export const steerQueuedMessageRequestSchema = z.object({
+	taskId: z.string().min(1),
+	taskInstanceId: z.string().min(1),
+	queueMessageId: z.string().min(1),
+	operationId: z.string().min(1),
+	editedText: z.string().optional(),
+	segments: z.array(mentionSegmentSchema).optional(),
+})
+
+export type SteerQueuedMessageRequest = z.infer<typeof steerQueuedMessageRequestSchema>
+
 export interface WebviewMessage {
 	type:
 		| "updateTodoList"
@@ -726,6 +740,7 @@ export interface WebviewMessage {
 		| "queueMessage"
 		| "removeQueuedMessage"
 		| "editQueuedMessage"
+		| "steerQueuedMessage"
 		| "dismissUpsell"
 		| "getDismissedUpsells"
 		| "openMarkdownPreview"
@@ -969,6 +984,7 @@ export type WebViewMessagePayload =
 	| IndexClearedPayload
 	| UpdateTodoListPayload
 	| EditQueuedMessagePayload
+	| SteerQueuedMessageRequest
 	| { item: MarketplaceItem; parameters?: Record<string, string> }
 
 export interface IndexingStatus {

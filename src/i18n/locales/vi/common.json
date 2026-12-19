@@ -131,6 +131,8 @@
 		}
 	},
 	"info": {
+		"task_complete": "Tác vụ đã hoàn tất",
+		"agent_question": "Câu hỏi: {{question}}",
 		"clipboard_copy": "Lời nhắc hệ thống đã được sao chép thành công vào clipboard",
 		"custom_storage_path_set": "Đã thiết lập đường dẫn lưu trữ tùy chỉnh: {{path}}",
 		"default_storage_path": "Đã quay lại sử dụng đường dẫn lưu trữ mặc định",

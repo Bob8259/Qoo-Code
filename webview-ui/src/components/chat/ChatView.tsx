@@ -46,6 +46,7 @@ import { combineCommandSequences } from "@roo/combineCommandSequences"
 import { getApiMetrics } from "@roo/getApiMetrics"
 import { getAllModes } from "@roo/modes"
 import { ProfileValidator } from "@roo/ProfileValidator"
+import { isCondenseCommand } from "./chatCommands"
 import { getLatestTodo } from "@roo/todo"
 
 import { vscode } from "@src/utils/vscode"
@@ -107,6 +108,7 @@ const ChatViewComponent: React.ForwardRefRenderFunction<ChatViewRef, ChatViewPro
 	const {
 		clineMessages: messages,
 		currentTaskId,
+		currentTaskInstanceId,
 		currentTaskItem,
 		currentTaskTodos,
 		taskHistory,
@@ -223,6 +225,7 @@ const ChatViewComponent: React.ForwardRefRenderFunction<ChatViewRef, ChatViewPro
 		{ type: "WAIT_TIMEOUT" | "INIT_TIMEOUT"; timeout: number } | undefined
 	>(undefined)
 	const [isCondensing, setIsCondensing] = useState<boolean>(false)
+	const manualCondenseRequestTaskIdRef = useRef<string>()
 	const [showAnnouncementModal, setShowAnnouncementModal] = useState(false)
 	const everVisibleMessagesTsRef = useRef<LRUCache<number, boolean>>(
 		new LRUCache({
@@ -699,6 +702,27 @@ const ChatViewComponent: React.ForwardRefRenderFunction<ChatViewRef, ChatViewPro
 	const handleSendMessage = useEventCallback(
 		(text: string, images: string[], segmentsOverride?: MentionSegment[]) => {
 			text = text.trim()
+
+			if (isCondenseCommand(text)) {
+				const taskId = currentTaskIdRef.current
+				if (
+					taskId &&
+					!isCondensing &&
+					!sendingDisabled &&
+					!isProfileDisabled &&
+					manualCondenseRequestTaskIdRef.current !== taskId
+				) {
+					manualCondenseRequestTaskIdRef.current = taskId
+					setIsCondensing(true)
+					startManualCondenseWait(taskId)
+					setInputValue("")
+					setSelectedImages([])
+					segmentsRef.current = null
+					vscode.postMessage({ type: "condenseTaskContextRequest", text: taskId })
+				}
+				return
+			}
+
 			const segments = segmentsOverride ? trimSegments(segmentsOverride) : segmentsFor(text)
 
 			if (text || images.length > 0) {
@@ -1019,6 +1043,7 @@ const ChatViewComponent: React.ForwardRefRenderFunction<ChatViewRef, ChatViewPro
 					break
 				case "condenseTaskContextResponse":
 					if (message.text && isMessageForCurrentTask(message.text, currentTaskIdRef.current)) {
+						manualCondenseRequestTaskIdRef.current = undefined
 						finishManualCondenseWait(message.text)
 						setIsCondensing(false)
 					}
@@ -1394,10 +1419,26 @@ const ChatViewComponent: React.ForwardRefRenderFunction<ChatViewRef, ChatViewPro
 
 	const hasLatestCheckpoint = checkpointIndices.length > 0
 	const checkpointJumpCursorRef = useRef<number | null>(null)
+	const previousUserMessageCursorRef = useRef<{
+		taskId: string | undefined
+		taskTs: number
+		messageId: string | undefined
+		messageTs: number
+	} | null>(null)
+	const hasPreviousUserMessage = groupedMessages.some(
+		(message) =>
+			message.type === "say" &&
+			message.say === "user_feedback" &&
+			(Boolean(message.text?.trim()) || Boolean(message.images?.length)),
+	)
 
 	useEffect(() => {
 		checkpointJumpCursorRef.current = null
 	}, [task?.ts, checkpointIndices.length])
+
+	useLayoutEffect(() => {
+		previousUserMessageCursorRef.current = null
+	}, [currentTaskId, task?.ts])
 
 	// Scroll lifecycle is managed by a dedicated hook to keep ChatView focused
 	// on message handling and UI orchestration.
@@ -1556,8 +1597,39 @@ const ChatViewComponent: React.ForwardRefRenderFunction<ChatViewRef, ChatViewPro
 
 	const handleScrollToBottomAndResetCheckpointCursor = useCallback(() => {
 		checkpointJumpCursorRef.current = null
+		previousUserMessageCursorRef.current = null
 		handleScrollToBottomClick()
 	}, [handleScrollToBottomClick])
+
+	const handleScrollToPreviousUserMessage = useEventCallback(() => {
+		if (!task) return
+		const candidates = groupedMessages
+			.map((message, index) => ({ message, index }))
+			.filter(
+				({ message }) =>
+					message.type === "say" &&
+					message.say === "user_feedback" &&
+					(Boolean(message.text?.trim()) || Boolean(message.images?.length)),
+			)
+		if (candidates.length === 0) return
+
+		const cursor = previousUserMessageCursorRef.current
+		const position =
+			cursor && cursor.taskId === currentTaskId && cursor.taskTs === task.ts
+				? candidates.findIndex(({ message }) =>
+						cursor.messageId ? message.messageId === cursor.messageId : message.ts === cursor.messageTs,
+					)
+				: -1
+		const target = candidates[position < 0 ? candidates.length - 1 : Math.max(0, position - 1)]
+		previousUserMessageCursorRef.current = {
+			taskId: currentTaskId,
+			taskTs: task.ts,
+			messageId: target.message.messageId,
+			messageTs: target.message.ts,
+		}
+		enterUserBrowsingHistory("keyboard-nav-up")
+		virtuosoRef.current?.scrollToIndex({ index: target.index, align: "center", behavior: "smooth" })
+	})
 
 	const handleScrollToLatestCheckpoint = useEventCallback(() => {
 		if (checkpointIndices.length === 0) {
@@ -1689,6 +1761,12 @@ const ChatViewComponent: React.ForwardRefRenderFunction<ChatViewRef, ChatViewPro
 		acceptInput: () => {
 			const hasInput = inputValue.trim() || selectedImages.length > 0
 
+			// Action commands take precedence over ask-specific primary buttons.
+			if (isCondenseCommand(inputValue)) {
+				handleSendMessage(inputValue, selectedImages)
+				return
+			}
+
 			// Special case: during command_output, queue the message instead of
 			// triggering the primary button action (which would lose the message)
 			if (clineAskRef.current === "command_output" && hasInput) {
@@ -1706,16 +1784,17 @@ const ChatViewComponent: React.ForwardRefRenderFunction<ChatViewRef, ChatViewPro
 	}))
 
 	const handleCondenseContext = (taskId: string) => {
-		if (isCondensing || sendingDisabled) {
+		if (isCondensing || sendingDisabled || manualCondenseRequestTaskIdRef.current === taskId) {
 			return
 		}
+		manualCondenseRequestTaskIdRef.current = taskId
 		setIsCondensing(true)
 		startManualCondenseWait(taskId)
 		vscode.postMessage({ type: "condenseTaskContextRequest", text: taskId })
 	}
 
 	const hasApprovalButtons = Boolean(primaryButtonText || secondaryButtonText)
-	const areButtonsVisible = showScrollToBottom || hasApprovalButtons
+	const areButtonsVisible = showScrollToBottom || hasApprovalButtons || hasPreviousUserMessage
 	const currentTaskAggregatedCosts = currentTaskId ? aggregatedCostsMap.get(currentTaskId) : undefined
 
 	return (
@@ -1809,8 +1888,24 @@ const ChatViewComponent: React.ForwardRefRenderFunction<ChatViewRef, ChatViewPro
 					{areButtonsVisible && (
 						<div
 							className={`flex h-9 items-center mb-1 px-[15px] ${
-								showScrollToBottom ? "opacity-100" : enableButtons ? "opacity-100" : "opacity-50"
+								showScrollToBottom || hasPreviousUserMessage
+									? "opacity-100"
+									: enableButtons
+										? "opacity-100"
+										: "opacity-50"
 							}`}>
+							{hasPreviousUserMessage && (
+								<StandardTooltip content={t("chat:scrollToPreviousUserMessage")}>
+									<Button
+										type="button"
+										variant="secondary"
+										className="w-9 shrink-0 mr-[6px]"
+										onClick={handleScrollToPreviousUserMessage}
+										aria-label={t("chat:scrollToPreviousUserMessage")}>
+										<span className="codicon codicon-arrow-up" aria-hidden="true"></span>
+									</Button>
+								</StandardTooltip>
+							)}
 							{showScrollToBottom && !hasApprovalButtons ? (
 								<>
 									<StandardTooltip content={t("chat:scrollToBottom")}>
@@ -1912,23 +2007,31 @@ const ChatViewComponent: React.ForwardRefRenderFunction<ChatViewRef, ChatViewPro
 
 			<QueuedMessages
 				queue={messageQueue}
-				onRemove={(index) => {
-					if (messageQueue[index]) {
-						vscode.postMessage({ type: "removeQueuedMessage", text: messageQueue[index].id })
-					}
+				onRemove={(messageId) => {
+					vscode.postMessage({ type: "removeQueuedMessage", text: messageId })
 				}}
-				onUpdate={(index, newText, segments) => {
-					if (messageQueue[index]) {
-						vscode.postMessage({
-							type: "editQueuedMessage",
-							payload: {
-								id: messageQueue[index].id,
-								text: newText,
-								images: messageQueue[index].images,
+				onUpdate={(messageId, newText, segments) => {
+					const message = messageQueue.find((candidate) => candidate.id === messageId)
+					if (!message) return
+					vscode.postMessage({
+						type: "editQueuedMessage",
+						payload: { id: messageId, text: newText, images: message.images, segments },
+					})
+				}}
+				onSteer={(messageId, newText, segments) => {
+					if (!currentTaskId || !currentTaskInstanceId) return
+					const operationId = crypto.randomUUID()
+					vscode.postMessage({
+						type: "steerQueuedMessage",
+						payload: {
+								taskId: currentTaskId,
+							taskInstanceId: currentTaskInstanceId,
+								queueMessageId: messageId,
+								operationId,
+								editedText: newText,
 								segments,
-							},
-						})
-					}
+						},
+					})
 				}}
 			/>
 			{showRetiredProviderWarning && (

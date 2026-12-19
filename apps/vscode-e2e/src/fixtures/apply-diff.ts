@@ -11,6 +11,12 @@ type ApplyDiffFixture = {
 
 export function addApplyDiffResultFixtures(mock: InstanceType<typeof LLMock>) {
 	const fixtures: ApplyDiffFixture[] = [
+		...["crlf", "lf", "empty"].map((name) => ({
+			toolCallId: `call_literal_${name}`,
+			expected: ['"path":"apply-diff-tool-fixture/literal.txt"', '"operation":"modified"'],
+			result: "Done",
+			id: `call_literal_${name}_done`,
+		})),
 		{
 			toolCallId: "call_apply_diff_simple_001",
 			expected: ['"path":"apply-diff-tool-fixture/simple-modify.txt"', '"operation":"modified"'],

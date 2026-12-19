@@ -746,6 +746,10 @@
 			"label": "Habilitar text a veu",
 			"description": "Quan està habilitat, Zoo llegirà en veu alta les seves respostes utilitzant text a veu.",
 			"speedLabel": "Velocitat"
+		},
+		"os": {
+			"label": "Mostrar notificacions del sistema operatiu",
+			"description": "Quan està habilitat, Zoo mostrarà una notificació del sistema quan una tasca finalitzi o faci una pregunta."
 		}
 	},
 	"contextManagement": {

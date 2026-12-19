@@ -745,6 +745,10 @@
 			"label": "Metinden sese özelliğini etkinleştir",
 			"description": "Etkinleştirildiğinde, Zoo yanıtlarını metinden sese teknolojisi kullanarak sesli okuyacaktır.",
 			"speedLabel": "Hız"
+		},
+		"os": {
+			"label": "İşletim sistemi bildirimlerini göster",
+			"description": "Etkinleştirildiğinde, Zoo bir görev tamamlandığında veya soru sorduğunda sistem bildirimi gösterir."
 		}
 	},
 	"contextManagement": {

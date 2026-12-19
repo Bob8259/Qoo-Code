@@ -88,6 +88,21 @@ Zoo Code builds on the foundation created by Roo Code and continues to expand it
 - Automate repetitive tasks
 - Utilize MCP Servers
 
+## Edit an existing file
+
+The native `apply_diff` tool replaces literal text in one existing file. Supply `file_path`, a non-empty `old_string`, and `new_string`. The match must be unique unless `replace_all` is `true`. Use an empty `new_string` to delete a match. Text, whitespace, and line endings must match exactly. Remove line-number prefixes from text copied from `read_file`.
+
+```json
+{
+  "file_path": "src/example.ts",
+  "old_string": "const enabled = false",
+  "new_string": "const enabled = true",
+  "replace_all": false
+}
+```
+
+Existing calls in task history that use the older `path` and `diff` marker format remain supported.
+
 ## Modes
 
 Zoo Code adapts to how you work:

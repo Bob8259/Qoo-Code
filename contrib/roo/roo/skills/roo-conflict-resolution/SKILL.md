@@ -128,12 +128,9 @@ Always prioritize understanding the intent behind changes rather than just looki
 
 When possible, combine non-conflicting changes from both sides rather than discarding one side entirely. Both sides of a conflict often contain valuable changes that can coexist if properly integrated.
 
-### Escape Conflict Markers (High Priority)
+### Match Conflict Markers Literally (High Priority)
 
-When using `apply_diff`, always escape merge conflict markers with backslashes to prevent parsing errors:
-
-- Correct: `\<<<<<<< HEAD`
-- Wrong: `<<<<<<< HEAD`
+Copy conflict markers exactly into the old string. Do not add backslashes.
 
 ### Consider Related Changes (Medium Priority)
 
@@ -165,35 +162,9 @@ Look beyond the immediate conflict to understand related changes in tests, docum
 **Problem:** Merged code might be syntactically incorrect or introduce logical errors.
 **Solution:** Always check for syntax errors and review the final diff.
 
-### Unescaped Conflict Markers in Diffs
+### Conflict Markers in Literal Edits
 
-**Problem:** Unescaped conflict markers (`<<<<<<`, `=======`, `>>>>>>`) will be interpreted as diff syntax.
-**Solution:** Always escape with backslash (`\`) when they appear in content.
-
-## Apply Diff Example
-
-When resolving conflicts with `apply_diff`, use this pattern:
-
-```
-<<<<<<< SEARCH
-:start_line:45
--------
-\<<<<<<< HEAD
-function oldImplementation() {
-  return "old";
-}
-\=======
-function newImplementation() {
-  return "new";
-}
-\>>>>>>> feature-branch
-=======
-function mergedImplementation() {
-  // Combining both approaches
-  return "merged";
-}
->>>>>>> REPLACE
-```
+Copy the complete conflict into `old_string` and put the resolved text in `new_string`. Include enough context for a unique match.
 
 ## Quality Checklist
 
@@ -208,7 +179,7 @@ function mergedImplementation() {
 - [ ] Run git blame on conflicting sections
 - [ ] Read commit messages for intent
 - [ ] Consider if changes can be combined
-- [ ] Escape conflict markers in diffs
+- [ ] Match conflict markers exactly
 
 ### After Resolution
 

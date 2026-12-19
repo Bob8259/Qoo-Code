@@ -744,6 +744,10 @@
 			"label": "음성 합성 활성화",
 			"description": "활성화되면 Zoo는 음성 합성을 사용하여 응답을 소리내어 읽습니다.",
 			"speedLabel": "속도"
+		},
+		"os": {
+			"label": "운영 체제 알림 표시",
+			"description": "활성화되면 Zoo는 작업이 완료되거나 질문을 할 때 시스템 알림을 표시합니다."
 		}
 	},
 	"contextManagement": {

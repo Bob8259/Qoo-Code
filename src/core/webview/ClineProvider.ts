@@ -70,6 +70,7 @@ import {
 	DEFAULT_AUTO_CLOSE_ZOO_OPENED_FILES_AFTER_USER_EDITED,
 	DEFAULT_AUTO_CLOSE_ZOO_OPENED_NEW_FILES,
 	DEFAULT_TASK_TITLE_GENERATION_ENABLED,
+	DEFAULT_NOTIFY_ON_TASK_COMPLETE,
 	ORGANIZATION_ALLOW_ALL,
 	DEFAULT_MODES,
 	DEFAULT_CHECKPOINT_TIMEOUT_SECONDS,
@@ -149,7 +150,7 @@ import { PendingActionSettlementError, Task } from "../task/Task"
 
 import { webviewMessageHandler } from "./webviewMessageHandler"
 import type { WebviewFocusTracker } from "./WebviewFocusTracker"
-import type { ClineMessage, MentionSegment, TodoItem } from "@roo-code/types"
+import type { ClineMessage, MentionSegment, TodoItem, SteerQueuedMessageRequest } from "@roo-code/types"
 import {
 	type ApiMessage,
 	readApiMessages,
@@ -173,6 +174,7 @@ import { omitOriginalContentFromExtensionMessage } from "./stripOriginalContent"
 import { REQUESTY_BASE_URL } from "../../shared/utils/requesty"
 import { validateAndFixToolResultIds } from "../task/validateToolResultIds"
 import { PendingEditOperationStore, type PendingEditOperationInput } from "./PendingEditOperationStore"
+import { SteeringHandoffStore, type SteeringHandoff } from "../message-queue/SteeringHandoffStore"
 
 /**
  * https://github.com/microsoft/vscode-webview-ui-toolkit-samples/blob/main/default/weather-webview/src/providers/WeatherViewProvider.ts
@@ -346,6 +348,7 @@ export class ClineProvider
 	public static readonly PENDING_OPERATION_TIMEOUT_MS = 30000 // 30 seconds
 	private providerProfileMutationQueue = Promise.resolve()
 	private historyTaskCreationQueue = Promise.resolve()
+	private readonly steeringHandoffStore: SteeringHandoffStore
 
 	private runDelegationTransition<T>(parentTaskId: string, fn: () => Promise<T>): Promise<T> {
 		return runDelegationTransition(ClineProvider.delegationTransitionLocks, parentTaskId, fn)
@@ -460,6 +463,7 @@ export class ClineProvider
 	) {
 		super()
 		this.currentWorkspacePath = getWorkspacePath()
+		this.steeringHandoffStore = new SteeringHandoffStore(this.contextProxy.globalStorageUri.fsPath)
 		this.pendingEditOperations = new PendingEditOperationStore(
 			ClineProvider.PENDING_OPERATION_TIMEOUT_MS,
 			(message) => this.log(message),
@@ -1515,6 +1519,106 @@ export class ClineProvider
 	 * Rehydrates `task` from history only if it is still current when the queued
 	 * step runs, so a navigation queued earlier is never evicted.
 	 */
+	public async steerQueuedMessage(
+		request: SteerQueuedMessageRequest,
+	): Promise<"verified-replacement" | "changed-instance" | "missing-history" | "failure"> {
+		return this.enqueueHistoryTaskTransition(async () => {
+			const historyItem = this.taskHistoryStore.get(request.taskId)
+			if (!historyItem) return "missing-history"
+			const task = this.getCurrentTask()
+			if (!task || task.taskId !== request.taskId || task.instanceId !== request.taskInstanceId) return "changed-instance"
+			const message = task.messageQueueService.messages.find((candidate) => candidate.id === request.queueMessageId)
+			if (!message) return "failure"
+			const owner = request.operationId
+			const snapshot = task.messageQueueService.freeze(owner)
+			if (!snapshot) return "failure"
+			const selectedMessage = snapshot.messages.find((candidate) => candidate.id === request.queueMessageId)
+			if (!selectedMessage) {
+				task.messageQueueService.releaseFreeze(owner)
+				return "failure"
+			}
+			const handoff: SteeringHandoff = {
+				taskId: request.taskId,
+				sourceTaskInstanceId: request.taskInstanceId,
+				operationId: request.operationId,
+				queueSnapshot: snapshot.messages,
+				selectedMessage,
+				editedText: request.editedText,
+				segments: request.segments,
+				phase: "prepared",
+			}
+			try {
+				await this.steeringHandoffStore.write(handoff)
+			} catch (error) {
+				task.messageQueueService.releaseFreeze(owner)
+				this.log(`[steerQueuedMessage] handoff write failed: ${error instanceof Error ? error.message : String(error)}`)
+				return "failure"
+			}
+			try {
+				const replacement = await this.cancelTaskInternal(task, { startTask: false, transitionOwned: true })
+				if (!replacement || this.getCurrentTask() !== replacement) {
+					if (this.getCurrentTask() === task) task.messageQueueService.restoreSnapshot(owner, snapshot.messages)
+					await this.steeringHandoffStore.clear(request.taskId, request.operationId)
+					return "changed-instance"
+				}
+				const restored = replacement.messageQueueService.restoreSnapshot(owner, snapshot.messages)
+				if (!restored) {
+					this.log(`[steerQueuedMessage] replacement queue restore deferred for ${request.taskId}.${replacement.instanceId}`)
+					return "failure"
+				}
+				const updated = await this.steeringHandoffStore.update(request.taskId, request.operationId, {
+					replacementTaskInstanceId: replacement.instanceId,
+					phase: "replacement-installed",
+				})
+				if (!updated) {
+					await this.steeringHandoffStore.clear(request.taskId, request.operationId)
+					return "failure"
+				}
+				scheduleTask(this.taskScheduler, replacement, "steerQueuedMessage", undefined, (error) =>
+					this.cleanupFailedHistoryTask(replacement, error),
+				)
+				return "verified-replacement"
+			} catch (error) {
+				if (this.getCurrentTask() === task) task.messageQueueService.restoreSnapshot(owner, snapshot.messages)
+				this.log(`[steerQueuedMessage] cancellation failed: ${error instanceof Error ? error.message : String(error)}`)
+				return "failure"
+			}
+		})
+	}
+
+	public async getSteeringHandoff(taskId: string, taskInstanceId: string): Promise<SteeringHandoff | undefined> {
+		const handoff = await this.steeringHandoffStore.read(taskId)
+		if (!handoff) return undefined
+		if (handoff.phase === "prepared") {
+			const adopted = await this.steeringHandoffStore.update(taskId, handoff.operationId, {
+				replacementTaskInstanceId: taskInstanceId,
+				phase: "replacement-installed",
+			})
+			return adopted ? this.steeringHandoffStore.read(taskId) : undefined
+		}
+		if (
+			handoff.replacementTaskInstanceId !== taskInstanceId ||
+			(handoff.phase !== "replacement-installed" && handoff.phase !== "history-committed")
+		) {
+			return undefined
+		}
+		return handoff
+	}
+
+	public async commitSteeringHandoff(task: Task, handoff: SteeringHandoff): Promise<boolean> {
+		if (this.getCurrentTask() !== task || task.instanceId !== handoff.replacementTaskInstanceId) return false
+		const updated = await this.steeringHandoffStore.update(task.taskId, handoff.operationId, {
+			phase: "history-committed",
+		})
+		if (!updated) return false
+		task.messageQueueService.removeMessage(handoff.selectedMessage.id)
+		return true
+	}
+
+	public settleSteeringHandoff(taskId: string, operationId: string): Promise<boolean> {
+		return this.steeringHandoffStore.clear(taskId, operationId)
+	}
+
 	public restartTaskIfCurrent(task: Task): Promise<boolean> {
 		return ClineProvider.prototype.enqueueHistoryTaskTransition.call<
 			ClineProvider,
@@ -3098,6 +3202,7 @@ export class ClineProvider
 			allowedMaxCost,
 			autoCondenseContext,
 			autoCondenseContextPercent,
+			notifyOnTaskComplete,
 			soundEnabled,
 			ttsEnabled,
 			ttsSpeed,
@@ -3270,6 +3375,7 @@ export class ClineProvider
 			autoCondenseContextPercent: autoCondenseContextPercent ?? 100,
 			uriScheme: vscode.env.uriScheme,
 			currentTaskId: currentTask?.taskId,
+			currentTaskInstanceId: currentTask?.instanceId,
 			currentTaskItem: currentTask?.taskId ? this.taskHistoryStore.get(currentTask.taskId) : undefined,
 			clineMessages: currentTask?.clineMessages || [],
 			currentTaskTodos: currentTask?.todoList || [],
@@ -3277,6 +3383,7 @@ export class ClineProvider
 			taskHistory: includeTaskHistory
 				? this.taskHistoryStore.getAll().filter((item: HistoryItem) => item.ts && item.task)
 				: [],
+			notifyOnTaskComplete: notifyOnTaskComplete ?? DEFAULT_NOTIFY_ON_TASK_COMPLETE,
 			soundEnabled: soundEnabled ?? false,
 			ttsEnabled: ttsEnabled ?? false,
 			ttsSpeed: ttsSpeed ?? 1.0,
@@ -3598,6 +3705,7 @@ export class ClineProvider
 			// drop it.
 			globalAllowedCommands: allowScopes.global,
 			globalDeniedCommands: denyScopes.global,
+			notifyOnTaskComplete: stateValues.notifyOnTaskComplete ?? DEFAULT_NOTIFY_ON_TASK_COMPLETE,
 			soundEnabled: stateValues.soundEnabled ?? false,
 			ttsEnabled: stateValues.ttsEnabled ?? false,
 			ttsSpeed: stateValues.ttsSpeed ?? 1.0,
@@ -4445,7 +4553,10 @@ export class ClineProvider
 		await this.cancelTaskInternal(task)
 	}
 
-	private async cancelTaskInternal(task: Task): Promise<void> {
+	private async cancelTaskInternal(
+		task: Task,
+		options: { startTask?: boolean; transitionOwned?: boolean } = {},
+	): Promise<Task | undefined> {
 		let historyItem: HistoryItem | undefined
 		try {
 			const history = await this.getTaskWithId(task.taskId)
@@ -4510,7 +4621,7 @@ export class ClineProvider
 			this.log(
 				`[cancelTask] Skipping rehydrate: current instance ${current.instanceId} != original ${originalInstanceId}`,
 			)
-			return
+			return undefined
 		}
 
 		// Final race check before rehydrate to avoid duplicate rehydration
@@ -4520,12 +4631,12 @@ export class ClineProvider
 				this.log(
 					`[cancelTask] Skipping rehydrate after final check: current instance ${currentAfterCheck.instanceId} != original ${originalInstanceId}`,
 				)
-				return
+				return undefined
 			}
 		}
 
 		if (!historyItem) {
-			return
+			return undefined
 		}
 
 		if (task.parentTaskId) {
@@ -4590,7 +4701,11 @@ export class ClineProvider
 		}
 
 		// Clears task again, so we need to abortTask manually above.
-		await this.createTaskWithHistoryItem({ ...historyItem, rootTask, parentTask })
+		const replacementHistory = { ...historyItem, rootTask, parentTask }
+		const replacementOptions = { startTask: options.startTask !== false }
+		return options.transitionOwned
+			? this.createTaskWithHistoryItemUnlocked(replacementHistory, replacementOptions)
+			: this.createTaskWithHistoryItem(replacementHistory, replacementOptions)
 	}
 
 	// Clear the current task without treating it as a subtask.

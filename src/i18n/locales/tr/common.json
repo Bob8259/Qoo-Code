@@ -132,6 +132,8 @@
 		}
 	},
 	"info": {
+		"task_complete": "Görev tamamlandı",
+		"agent_question": "Soru: {{question}}",
 		"clipboard_copy": "Sistem istemi panoya başarıyla kopyalandı",
 		"custom_storage_path_set": "Özel depolama yolu ayarlandı: {{path}}",
 		"default_storage_path": "Varsayılan depolama yoluna geri dönüldü",

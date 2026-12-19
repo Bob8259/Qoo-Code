@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useAppTranslation } from "@src/i18n/TranslationContext"
 
 import type { MentionSegment, QueuedMessage } from "@roo-code/types"
@@ -12,14 +12,16 @@ import { Mention } from "./Mention"
 
 interface QueuedMessagesProps {
 	queue: QueuedMessage[]
-	onRemove: (index: number) => void
-	onUpdate: (index: number, newText: string, segments: MentionSegment[]) => void
+	onRemove: (messageId: string) => void
+	onUpdate: (messageId: string, newText: string, segments: MentionSegment[]) => void
+	onSteer?: (messageId: string, newText: string, segments: MentionSegment[]) => void
 }
 
 type EditState = { isEditing: boolean; value: string; segments: MentionSegment[] }
 
-export const QueuedMessages = ({ queue, onRemove, onUpdate }: QueuedMessagesProps) => {
+export const QueuedMessages = ({ queue, onRemove, onUpdate, onSteer }: QueuedMessagesProps) => {
 	const { t } = useAppTranslation()
+	const inFlightSteerIds = useRef(new Set<string>())
 	const [editingStates, setEditingStates] = useState<Record<string, EditState>>({})
 
 	if (queue.length === 0) {
@@ -48,8 +50,8 @@ export const QueuedMessages = ({ queue, onRemove, onUpdate }: QueuedMessagesProp
 		setEditState(message, true, value, segments)
 	}
 
-	const handleSaveEdit = (index: number, message: QueuedMessage, state: EditState) => {
-		onUpdate(index, state.value, state.segments)
+	const handleSaveEdit = (message: QueuedMessage, state: EditState) => {
+		onUpdate(message.id, state.value, state.segments)
 		setEditState(message, false, state.value, state.segments)
 	}
 
@@ -57,7 +59,7 @@ export const QueuedMessages = ({ queue, onRemove, onUpdate }: QueuedMessagesProp
 		<div className="px-[15px] py-[10px] pr-[6px]" data-testid="queued-messages">
 			<div className="text-vscode-descriptionForeground text-md mb-2">{t("chat:queuedMessages.title")}</div>
 			<div className="flex flex-col gap-2 max-h-[300px] overflow-y-auto pr-2">
-				{queue.map((message, index) => {
+				{queue.map((message) => {
 					const editState = getEditState(message)
 
 					return (
@@ -79,11 +81,11 @@ export const QueuedMessages = ({ queue, onRemove, onUpdate }: QueuedMessagesProp
 											}}
 											value={editState.value}
 											onChange={(e) => handleChange(message, editState, e)}
-											onBlur={() => handleSaveEdit(index, message, editState)}
+											onBlur={() => handleSaveEdit(message, editState)}
 											onKeyDown={(e) => {
 												if (e.key === "Enter" && !e.shiftKey) {
 													e.preventDefault()
-													handleSaveEdit(index, message, editState)
+													handleSaveEdit(message, editState)
 												}
 												if (e.key === "Escape") {
 													setEditState(
@@ -122,9 +124,27 @@ export const QueuedMessages = ({ queue, onRemove, onUpdate }: QueuedMessagesProp
 										className="shrink-0"
 										onClick={(e) => {
 											e.stopPropagation()
-											onRemove(index)
+											onRemove(message.id)
 										}}>
 										<span className="codicon codicon-trash" />
+									</Button>
+									<Button
+										variant="ghost"
+										size="icon"
+										className="shrink-0"
+										aria-label={t("chat:queuedMessages.steer")}
+										title={t("chat:queuedMessages.steer")}
+										onPointerDown={(e) => {
+											e.preventDefault()
+											e.stopPropagation()
+											const state = getEditState(message)
+											if (!inFlightSteerIds.current.has(message.id) && (state.value.trim() || message.images?.length)) {
+												inFlightSteerIds.current.add(message.id)
+													onSteer?.(message.id, state.value, state.segments)
+												setEditState(message, false, state.value, state.segments)
+											}
+										}}>
+										<span className="codicon codicon-debug-restart" />
 									</Button>
 								</div>
 							</div>

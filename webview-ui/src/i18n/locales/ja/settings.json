@@ -744,6 +744,10 @@
 			"label": "音声合成を有効化",
 			"description": "有効にすると、Zooは音声合成を使用して応答を音声で読み上げます。",
 			"speedLabel": "速度"
+		},
+		"os": {
+			"label": "オペレーティングシステムの通知を表示",
+			"description": "有効にすると、タスクの完了時または質問時にZooがシステム通知を表示します。"
 		}
 	},
 	"contextManagement": {

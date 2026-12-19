@@ -131,6 +131,8 @@
 		}
 	},
 	"info": {
+		"task_complete": "작업이 완료되었습니다",
+		"agent_question": "질문: {{question}}",
 		"clipboard_copy": "시스템 프롬프트가 클립보드에 성공적으로 복사되었습니다",
 		"custom_storage_path_set": "사용자 지정 저장 경로 설정됨: {{path}}",
 		"default_storage_path": "기본 저장 경로로 되돌아갔습니다",

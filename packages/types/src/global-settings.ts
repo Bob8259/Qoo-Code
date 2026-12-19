@@ -63,6 +63,9 @@ export const DEFAULT_DESTRUCTIVE_COMMAND_GUARD_ENABLED = false
 /** Whether new root tasks get a short generated title in the background. */
 export const DEFAULT_TASK_TITLE_GENERATION_ENABLED = true
 
+/** Whether the extension sends an operating-system notification for attention events. */
+export const DEFAULT_NOTIFY_ON_TASK_COMPLETE = true
+
 /**
  * Opt-in gate for workspace-scoped command lists. While off, those lists are
  * inert. The manifest scope is "application", so only user settings change
@@ -250,6 +253,8 @@ export const globalSettingsSchema = z.object({
 	ttsSpeed: z.number().optional(),
 	soundEnabled: z.boolean().optional(),
 	soundVolume: z.number().optional(),
+	/** Whether to show operating-system notifications when attention is needed. */
+	notifyOnTaskComplete: z.boolean().optional(),
 
 	maxOpenTabsContext: z.number().optional(),
 	maxWorkspaceFiles: z.number().optional(),

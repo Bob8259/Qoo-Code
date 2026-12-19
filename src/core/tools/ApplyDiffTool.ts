@@ -17,10 +17,7 @@ import type { DiffResult, ToolUse } from "../../shared/tools"
 
 import { BaseTool, ToolCallbacks } from "./BaseTool"
 
-interface ApplyDiffParams {
-	path: string
-	diff: string
-}
+type ApplyDiffParams = import("../../shared/tools").NativeToolArgs["apply_diff"]
 
 const DETAILED_APPLY_DIFF_FAILURES = 5
 const MAX_DETAILED_FAILURE_CHARACTERS = 4000
@@ -32,13 +29,56 @@ export class ApplyDiffTool extends BaseTool<"apply_diff"> {
 
 	async execute(params: ApplyDiffParams, task: Task, callbacks: ToolCallbacks): Promise<void> {
 		const { askApproval, handleError, pushToolResult } = callbacks
-		let { path: relPath, diff: diffContent } = params
+		const allowedKeys = ["path", "diff", "file_path", "old_string", "new_string", "replace_all"]
+		if (Object.keys(params).some((key) => !allowedKeys.includes(key))) {
+			task.recordToolError("apply_diff")
+			pushToolResult(formatResponse.toolError("Unknown apply_diff parameter."))
+			return
+		}
+		const legacy = "path" in params || "diff" in params
+		const literal =
+			"file_path" in params || "old_string" in params || "new_string" in params || "replace_all" in params
+		if (legacy && literal) {
+			task.recordToolError("apply_diff")
+			pushToolResult(formatResponse.toolError("Do not mix legacy and literal apply_diff parameters."))
+			return
+		}
+		const relPath = legacy ? params.path : params.file_path
+		let diffContent = legacy ? params.diff : undefined
 
-		if (diffContent && !task.api.getModel().id.includes("claude")) {
+		if (typeof diffContent === "string" && diffContent && !task.api.getModel().id.includes("claude")) {
 			diffContent = unescapeHtmlEntities(diffContent)
 		}
 
 		try {
+			if (!legacy) {
+				if (
+					typeof params.file_path !== "string" ||
+					!params.file_path ||
+					typeof params.old_string !== "string" ||
+					!params.old_string ||
+					typeof params.new_string !== "string" ||
+					(params.replace_all !== undefined && typeof params.replace_all !== "boolean")
+				) {
+					task.consecutiveMistakeCount++
+					task.recordToolError("apply_diff")
+					pushToolResult(
+						formatResponse.toolError(
+							"Provide file_path, a non-empty old_string, new_string, and an optional Boolean replace_all.",
+						),
+					)
+					return
+				}
+				if (params.old_string === params.new_string) {
+					task.recordToolError("apply_diff")
+					pushToolResult(formatResponse.toolError("old_string and new_string must be different."))
+					return
+				}
+			} else if (typeof relPath !== "string" || typeof diffContent !== "string") {
+				task.recordToolError("apply_diff")
+				pushToolResult(formatResponse.toolError("Legacy apply_diff requires string path and diff parameters."))
+				return
+			}
 			if (!relPath) {
 				task.consecutiveMistakeCount++
 				task.recordToolError("apply_diff")
@@ -46,7 +86,7 @@ export class ApplyDiffTool extends BaseTool<"apply_diff"> {
 				return
 			}
 
-			if (!diffContent) {
+			if (legacy && !diffContent) {
 				task.consecutiveMistakeCount++
 				task.recordToolError("apply_diff")
 				pushToolResult(await task.sayAndCreateMissingParamError("apply_diff", "diff"))
@@ -76,14 +116,34 @@ export class ApplyDiffTool extends BaseTool<"apply_diff"> {
 
 			const originalContent: string = await fs.readFile(absolutePath, "utf-8")
 
-			// Apply the diff to the original content
-			const diffResult = (await task.diffStrategy?.applyDiff(
-				originalContent,
-				diffContent,
-				parseInt(params.diff.match(/:start_line:(\d+)/)?.[1] ?? ""),
-			)) ?? {
-				success: false,
-				error: "No diff strategy available",
+			let diffResult: DiffResult
+			if (legacy && diffContent !== undefined) {
+				diffResult = (await task.diffStrategy?.applyDiff(
+					originalContent,
+					diffContent,
+					parseInt(diffContent.match(/:start_line:(\d+)/)?.[1] ?? ""),
+				)) ?? { success: false, error: "No diff strategy available" }
+			} else if (typeof params.old_string === "string" && typeof params.new_string === "string") {
+				const pieces = originalContent.split(params.old_string)
+				const lineEnding = originalContent.includes("\r\n") ? "\r\n" : "\n"
+				const replacement = params.new_string.replace(/\r\n|\n/g, lineEnding)
+				let count = 0
+				let position = originalContent.indexOf(params.old_string)
+				while (position !== -1) {
+					count++
+					position = originalContent.indexOf(params.old_string, position + 1)
+				}
+				diffResult =
+					count === 0
+						? { success: false, error: "No exact match found for old_string." }
+						: count > 1 && !params.replace_all
+							? {
+									success: false,
+									error: `Found ${count} matches. Provide more context or set replace_all to true.`,
+								}
+							: { success: true, content: pieces.join(replacement) }
+			} else {
+				return
 			}
 
 			if (!diffResult.success) {
@@ -161,7 +221,7 @@ export class ApplyDiffTool extends BaseTool<"apply_diff"> {
 
 				let toolProgressStatus
 
-				if (task.diffStrategy && task.diffStrategy.getProgressStatus) {
+				if (legacy && diffContent !== undefined && task.diffStrategy && task.diffStrategy.getProgressStatus) {
 					const block: ToolUse<"apply_diff"> = {
 						type: "tool_use",
 						name: "apply_diff",
@@ -192,7 +252,7 @@ export class ApplyDiffTool extends BaseTool<"apply_diff"> {
 				// Show diff view before asking for approval
 				task.diffViewProvider.editType = "modify"
 				await task.diffViewProvider.open(relPath)
-				await task.diffViewProvider.update(diffResult.content, true)
+				await task.diffViewProvider.update(diffResult.content, true, !legacy)
 				task.diffViewProvider.scrollToFirstDiff()
 
 				const completeMessage = JSON.stringify({
@@ -206,7 +266,7 @@ export class ApplyDiffTool extends BaseTool<"apply_diff"> {
 
 				let toolProgressStatus
 
-				if (task.diffStrategy && task.diffStrategy.getProgressStatus) {
+				if (legacy && diffContent !== undefined && task.diffStrategy && task.diffStrategy.getProgressStatus) {
 					const block: ToolUse<"apply_diff"> = {
 						type: "tool_use",
 						name: "apply_diff",
@@ -220,7 +280,6 @@ export class ApplyDiffTool extends BaseTool<"apply_diff"> {
 
 				if (!didApprove) {
 					await task.diffViewProvider.revertChanges()
-					task.processQueuedMessages()
 					return
 				}
 
@@ -238,7 +297,7 @@ export class ApplyDiffTool extends BaseTool<"apply_diff"> {
 
 			// Prefer the parser's count: truncation repair can split inline markers into extra blocks.
 			const searchBlocks =
-				diffResult.blockCount ?? (diffContent.match(/^<<<<<<< SEARCH>?[^\S\r\n]*\r?$/gm) || []).length
+				diffResult.blockCount ?? (diffContent?.match(/^<<<<<<< SEARCH>?[^\S\r\n]*\r?$/gm) || []).length
 			const unappliedParts = diffResult.failParts?.filter((part) => !part.success) ?? []
 			let partFailHint = ""
 
@@ -257,7 +316,7 @@ export class ApplyDiffTool extends BaseTool<"apply_diff"> {
 
 			// Check for single SEARCH/REPLACE block warning
 			const singleBlockNotice =
-				searchBlocks === 1
+				legacy && searchBlocks === 1
 					? "\n<notice>Making multiple related changes in a single apply_diff is more efficient. If other changes are needed in this file, please include them as additional SEARCH/REPLACE blocks.</notice>"
 					: ""
 
@@ -270,15 +329,11 @@ export class ApplyDiffTool extends BaseTool<"apply_diff"> {
 			await task.diffViewProvider.reset()
 			this.resetPartialState()
 
-			// Process any queued messages after file edit completes
-			task.processQueuedMessages()
-
 			return
 		} catch (error) {
 			await handleError("applying diff", error as Error)
 			await task.diffViewProvider.reset()
 			this.resetPartialState()
-			task.processQueuedMessages()
 			return
 		}
 	}
@@ -327,7 +382,7 @@ export class ApplyDiffTool extends BaseTool<"apply_diff"> {
 	}
 
 	override async handlePartial(task: Task, block: ToolUse<"apply_diff">): Promise<void> {
-		const relPath: string | undefined = block.params.path
+		const relPath: string | undefined = block.params.path ?? block.params.file_path
 		const diffContent: string | undefined = block.params.diff
 
 		// Wait for path to stabilize before showing UI (prevents truncated paths)

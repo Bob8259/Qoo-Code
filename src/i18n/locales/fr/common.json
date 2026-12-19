@@ -133,6 +133,8 @@
 		}
 	},
 	"info": {
+		"task_complete": "Tâche terminée",
+		"agent_question": "Question : {{question}}",
 		"clipboard_copy": "Prompt système copié dans le presse-papiers",
 		"custom_storage_path_set": "Chemin de stockage personnalisé défini : {{path}}",
 		"default_storage_path": "Retour au chemin de stockage par défaut",

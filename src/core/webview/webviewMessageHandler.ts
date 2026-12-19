@@ -19,6 +19,7 @@ import {
 	ExperimentId,
 	checkoutDiffPayloadSchema,
 	editQueuedMessagePayloadSchema,
+	steerQueuedMessageRequestSchema,
 	checkoutRestorePayloadSchema,
 	getCompletionCheckpoint,
 	providerIdentifiers,
@@ -1115,6 +1116,8 @@ export const webviewMessageHandler = async (
 					} else if (key === "ttsEnabled") {
 						newValue = value ?? true
 						setTtsEnabled(newValue as boolean)
+					} else if (key === "notifyOnTaskComplete") {
+						newValue = typeof value === "boolean" ? value : true
 					} else if (key === "ttsSpeed") {
 						newValue = value ?? 1.0
 						setTtsSpeed(newValue as number)
@@ -4385,6 +4388,27 @@ export const webviewMessageHandler = async (
 			break
 		}
 
+		case "steerQueuedMessage": {
+			const parsed = steerQueuedMessageRequestSchema.safeParse(message.payload)
+			if (!parsed.success) {
+				provider.log(`[steerQueuedMessage] Invalid request: ${parsed.error.message}`)
+				break
+			}
+			try {
+				const outcome = await provider.steerQueuedMessage(parsed.data)
+				if (outcome === "failure" || outcome === "missing-history") {
+					void vscode.window.showErrorMessage(
+						"Queued message steering failed. Your queued messages remain available for recovery.",
+					)
+				}
+			} catch (error) {
+				provider.log(`[steerQueuedMessage] ${error instanceof Error ? error.message : String(error)}`)
+				void vscode.window.showErrorMessage(
+					"Queued message steering failed. Your queued messages remain available for recovery.",
+				)
+			}
+			break
+		}
 		case "dismissUpsell": {
 			if (message.upsellId) {
 				try {

@@ -13,7 +13,10 @@ type NotificationSettingsProps = HTMLAttributes<HTMLDivElement> & {
 	ttsSpeed?: number
 	soundEnabled?: boolean
 	soundVolume?: number
-	setCachedStateField: SetCachedStateField<"ttsEnabled" | "ttsSpeed" | "soundEnabled" | "soundVolume">
+	notifyOnTaskComplete?: boolean
+	setCachedStateField: SetCachedStateField<
+		"ttsEnabled" | "ttsSpeed" | "soundEnabled" | "soundVolume" | "notifyOnTaskComplete"
+	>
 }
 
 export const NotificationSettings = ({
@@ -21,6 +24,7 @@ export const NotificationSettings = ({
 	ttsSpeed,
 	soundEnabled,
 	soundVolume,
+	notifyOnTaskComplete,
 	setCachedStateField,
 	...props
 }: NotificationSettingsProps) => {
@@ -107,6 +111,21 @@ export const NotificationSettings = ({
 						</SearchableSetting>
 					</div>
 				)}
+
+				<SearchableSetting
+					settingId="notifications-os"
+					section="notifications"
+					label={t("settings:notifications.os.label")}>
+					<VSCodeCheckbox
+						checked={notifyOnTaskComplete ?? true}
+						onChange={(e: any) => setCachedStateField("notifyOnTaskComplete", e.target.checked)}
+						data-testid="notify-on-task-complete-checkbox">
+						<span className="font-medium">{t("settings:notifications.os.label")}</span>
+					</VSCodeCheckbox>
+					<div className="text-vscode-descriptionForeground text-sm mt-1">
+						{t("settings:notifications.os.description")}
+					</div>
+				</SearchableSetting>
 			</Section>
 		</div>
 	)

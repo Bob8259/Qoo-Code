@@ -744,6 +744,10 @@
 			"label": "启用文本转语音",
 			"description": "启用后，Zoo 将使用文本转语音功能朗读其响应。",
 			"speedLabel": "速度"
+		},
+		"os": {
+			"label": "显示操作系统通知",
+			"description": "启用后，Zoo 会在任务完成或提出问题时显示系统通知。"
 		}
 	},
 	"contextManagement": {

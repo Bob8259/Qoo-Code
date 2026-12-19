@@ -389,6 +389,25 @@ describe("SettingsView - Sound Settings", () => {
 		expect(within(content).queryByTestId("sound-volume-slider")).not.toBeInTheDocument()
 	})
 
+	it("saves operating-system notifications through the cached settings state", () => {
+		const { activateTab, getSettingsContent } = renderSettingsView()
+		activateTab("notifications")
+
+		const checkbox = within(getSettingsContent()).getByTestId("notify-on-task-complete-checkbox")
+		expect(checkbox).toBeChecked()
+		fireEvent.click(checkbox)
+		expect(checkbox).not.toBeChecked()
+		expect(vscode.postMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: "updateSettings" }))
+
+		fireEvent.click(screen.getByTestId("save-button"))
+		expect(vscode.postMessage).toHaveBeenCalledWith(
+			expect.objectContaining({
+				type: "updateSettings",
+				updatedSettings: expect.objectContaining({ notifyOnTaskComplete: false }),
+			}),
+		)
+	})
+
 	it("toggles tts setting and sends message to VSCode", () => {
 		// Render once and get the activateTab helper
 		const { activateTab, getSettingsContent } = renderSettingsView()

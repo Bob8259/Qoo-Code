@@ -1,5 +1,10 @@
 import { RooCodeEventName, TodoItem } from "@roo-code/types"
 
+vi.mock("../../../utils/system-notification", () => ({
+	notifyTaskAttention: vi.fn(),
+}))
+
+import { notifyTaskAttention } from "../../../utils/system-notification"
 import { ToolUse } from "../../../shared/tools"
 
 // Mock the formatResponse module before importing the tool
@@ -62,6 +67,13 @@ describe("attemptCompletionTool", () => {
 
 		mockTask = {
 			userMessageContent: [],
+			parentTaskId: undefined,
+			providerRef: {
+				[Symbol.toStringTag]: "WeakRef",
+				deref: vi.fn().mockReturnValue({
+					getState: vi.fn().mockResolvedValue({ notifyOnTaskComplete: true }),
+				}),
+			},
 			userInputContent: vi.fn().mockResolvedValue(expandedContent),
 			consecutiveMistakeCount: 0,
 			recordToolError: vi.fn(),
@@ -81,6 +93,32 @@ describe("attemptCompletionTool", () => {
 			persistQueuedFeedbackAndAcknowledge: vi.fn().mockResolvedValue(true),
 			waitForCurrentAssistantMessagePersistence: vi.fn().mockResolvedValue(true),
 		}
+	})
+
+	it("notifies once for root completion and excludes child completion", async () => {
+		const block: ToolUse<"attempt_completion"> = {
+			type: "tool_use",
+			name: "attempt_completion",
+			params: { result: "Task completed" },
+			nativeArgs: { result: "Task completed" },
+			partial: false,
+		}
+		const callbacks: AttemptCompletionCallbacks = {
+			askApproval: mockAskApproval,
+			handleError: mockHandleError,
+			pushToolResult: mockPushToolResult,
+			toolCallId: "completion-call",
+			askFinishSubTaskApproval: mockAskFinishSubTaskApproval,
+			toolDescription: mockToolDescription,
+		}
+
+		await attemptCompletionTool.handle(mockTask as Task, block, callbacks)
+		expect(notifyTaskAttention).toHaveBeenCalledTimes(1)
+
+		vi.mocked(notifyTaskAttention).mockClear()
+		Object.defineProperty(mockTask, "parentTaskId", { value: "parent-task", configurable: true })
+		await attemptCompletionTool.handle(mockTask as Task, block, callbacks)
+		expect(notifyTaskAttention).not.toHaveBeenCalled()
 	})
 
 	describe("todo list validation", () => {

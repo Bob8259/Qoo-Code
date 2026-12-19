@@ -63,7 +63,7 @@ GIT_EDITOR=true git rebase --continue
 
 ## Key Guidelines
 
-- Always escape conflict markers with `\` when using `apply_diff`
+- Copy conflict markers exactly when using `apply_diff`
 - Document resolution decisions in the summary
 - Verify no syntax errors after resolution
 - Preserve valuable changes from both sides when possible

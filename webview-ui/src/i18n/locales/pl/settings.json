@@ -747,6 +747,10 @@
 			"label": "Włącz syntezę mowy",
 			"description": "Gdy włączone, Zoo będzie czytać na głos swoje odpowiedzi za pomocą syntezy mowy.",
 			"speedLabel": "Szybkość"
+		},
+		"os": {
+			"label": "Pokazuj powiadomienia systemu operacyjnego",
+			"description": "Gdy włączone, Zoo pokaże powiadomienie systemowe po zakończeniu zadania lub zadaniu pytania."
 		}
 	},
 	"contextManagement": {

@@ -3968,7 +3968,8 @@ describe("Cline", () => {
 		it.each(["manual", "recovery"] as const)("arms refresh only for a successful %s summary", async (trigger) => {
 			const { task, saySpy } = await armRefreshRequest([])
 			vi.spyOn(task, "overwriteApiConversationHistory").mockResolvedValue(undefined)
-			vi.spyOn(task, "processQueuedMessages").mockImplementation(() => {})
+			const queued = task.messageQueueService.addMessage("Wait until completion")
+			const processQueuedMessages = vi.spyOn(task, "processQueuedMessages")
 			for (const summary of ["", "fresh summary"]) {
 				task["pendingInstructionRefresh"] = false
 				const result = { messages: task.apiConversationHistory, summary, cost: 0, prevContextTokens: 1 }
@@ -3980,6 +3981,8 @@ describe("Cline", () => {
 					await getTaskTestAccess(task).handleContextWindowExceededError(stubModelInfo)
 				}
 				expect(task["pendingInstructionRefresh"]).toBe(Boolean(summary))
+				expect(processQueuedMessages).not.toHaveBeenCalled()
+				expect(task.messageQueueService.messages).toContainEqual(queued)
 				if (summary) {
 					const request = task.attemptApiRequest()
 					try {
@@ -9984,7 +9987,7 @@ describe("Queued message processing after condense", () => {
 		apiKey: "test-api-key",
 	}
 
-	it("processes queued message after condense completes", async () => {
+	it("keeps queued messages after condense completes", async () => {
 		const provider = createProvider()
 		const task = new Task({
 			provider,
@@ -9997,21 +10000,14 @@ describe("Queued message processing after condense", () => {
 		vi.spyOn(getTaskTestAccess(task), "getSystemPrompt").mockResolvedValue("system")
 		const submitSpy = vi.spyOn(task, "submitUserMessage").mockResolvedValue(undefined)
 
-		// Queue a message during condensing
-		task.messageQueueService.addMessage("queued text", ["img1.png"], [{ text: "queued text", source: "user" }])
-
-		// Use fake timers to capture setTimeout(0) in processQueuedMessages
-		vi.useFakeTimers()
-		await task.condenseContext()
-
-		// Flush the microtask that submits the queued message
-		vi.runAllTimers()
-		vi.useRealTimers()
-
-		expect(submitSpy).toHaveBeenCalledWith("queued text", ["img1.png"], undefined, undefined, [
+		const message = task.messageQueueService.addMessage("queued text", ["img1.png"], [
 			{ text: "queued text", source: "user" },
 		])
-		expect(task.messageQueueService.isEmpty()).toBe(true)
+
+		await task.condenseContext()
+
+		expect(submitSpy).not.toHaveBeenCalled()
+		expect(task.messageQueueService.messages).toEqual([message])
 	})
 
 	it("retries a drain that an edit blocked, once the edit commits", async () => {
@@ -10210,24 +10206,13 @@ describe("Queued message processing after condense", () => {
 		taskA.messageQueueService.addMessage("A message")
 		taskB.messageQueueService.addMessage("B message")
 
-		// Condense in task A should only drain A's queue
-		vi.useFakeTimers()
 		await taskA.condenseContext()
-		vi.runAllTimers()
-		vi.useRealTimers()
-
-		expect(spyA).toHaveBeenCalledWith("A message", undefined, undefined, undefined, undefined)
-		expect(spyB).not.toHaveBeenCalled()
-		expect(taskB.messageQueueService.isEmpty()).toBe(false)
-
-		// Now condense in task B should drain B's queue
-		vi.useFakeTimers()
 		await taskB.condenseContext()
-		vi.runAllTimers()
-		vi.useRealTimers()
 
-		expect(spyB).toHaveBeenCalledWith("B message", undefined, undefined, undefined, undefined)
-		expect(taskB.messageQueueService.isEmpty()).toBe(true)
+		expect(spyA).not.toHaveBeenCalled()
+		expect(spyB).not.toHaveBeenCalled()
+		expect(taskA.messageQueueService.messages.map((message) => message.text)).toEqual(["A message"])
+		expect(taskB.messageQueueService.messages.map((message) => message.text)).toEqual(["B message"])
 	})
 })
 

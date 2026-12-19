@@ -132,6 +132,8 @@
 		}
 	},
 	"info": {
+		"task_complete": "कार्य पूरा हुआ",
+		"agent_question": "प्रश्न: {{question}}",
 		"clipboard_copy": "सिस्टम प्रॉम्प्ट क्लिपबोर्ड पर सफलतापूर्वक कॉपी किया गया",
 		"custom_storage_path_set": "कस्टम स्टोरेज पाथ सेट किया गया: {{path}}",
 		"default_storage_path": "डिफ़ॉल्ट स्टोरेज पाथ का उपयोग पुनः शुरू किया गया",

@@ -3,6 +3,9 @@ import { formatResponse } from "../prompts/responses"
 import { MAX_FOLLOW_UP_SUGGESTIONS } from "../prompts/tools/native-tools/ask_followup_question"
 import type { ToolUse } from "../../shared/tools"
 import { getSuggestionMode } from "@roo-code/types"
+import { Package } from "../../shared/package"
+import { t } from "../../i18n"
+import { notifyTaskAttention } from "../../utils/system-notification"
 
 import { BaseTool, ToolCallbacks } from "./BaseTool"
 
@@ -73,6 +76,14 @@ export class AskFollowupQuestionTool extends BaseTool<"ask_followup_question"> {
 			}
 
 			task.consecutiveMistakeCount = 0
+			if (!task.parentTaskId) {
+				notifyTaskAttention({
+					provider: task.providerRef?.deref(),
+					title: Package.outputChannel,
+					message: t("common:info.agent_question", { question: question.slice(0, 200) }),
+					dedupeKey: `question:${task.taskId}:${callbacks.toolCallId}`,
+				})
+			}
 			const { text, images, segments } = await task.ask("followup", JSON.stringify(follow_up_json), false)
 			const safeText = text ?? ""
 			await task.say("user_feedback", safeText, images)

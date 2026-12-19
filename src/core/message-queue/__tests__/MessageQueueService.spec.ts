@@ -38,6 +38,18 @@ describe("MessageQueueService claims", () => {
 		expect(queue.claimNextMessage()).toEqual(message)
 	})
 
+	it("requeues a failed asynchronous drain at its original position", () => {
+		const queue = new MessageQueueService()
+		const first = queue.addMessage("first")!
+		const second = queue.addMessage("second")!
+
+		expect(queue.drainForConsumer()).toEqual(first)
+		expect(queue.requeueDrain(first.id)).toBe(true)
+		expect(queue.messages).toEqual([first, second])
+		expect(queue.drainForConsumer()).toEqual(first)
+		expect(queue.completeDrain(first.id)).toBe(true)
+	})
+
 	it("reports no unclaimed message only when every queued message is spoken for", () => {
 		const queue = new MessageQueueService()
 		queue.addMessage("first")
@@ -172,6 +184,50 @@ describe("MessageQueueService segments", () => {
 
 			expect(queue.commitEdit(id, first, "late", [])).toBe(false)
 			expect(queue.dequeueMessage()).toBeUndefined()
+		})
+
+		it("freezes the complete queue by owner and rejects mutations until restoration", () => {
+			const queue = new MessageQueueService()
+			const first = queue.addMessage("first", ["image"], [{ text: "first", source: "user" }])!
+			const second = queue.addMessage("second")!
+			const snapshot = queue.freeze("operation-1")!
+
+			expect(snapshot.messages).toEqual([first, second])
+			expect(queue.addMessage("late")).toBeUndefined()
+			expect(queue.claimNextMessage()).toBeUndefined()
+			expect(queue.beginEdit(first.id)).toBeUndefined()
+			expect(queue.removeMessage(first.id)).toBe(false)
+			expect(queue.restoreSnapshot("other", snapshot.messages)).toBe(false)
+			expect(queue.restoreSnapshot("operation-1")).toBe(true)
+			expect(queue.messages).toEqual([first, second])
+		})
+
+		it("rejects a freeze while an asynchronous drain consumer owns a message", () => {
+			const queue = new MessageQueueService()
+			const message = queue.addMessage("in flight")!
+			expect(queue.drainForConsumer()).toEqual(message)
+			expect(queue.freeze("operation-1")).toBeUndefined()
+			queue.completeDrain(message.id)
+			expect(queue.freeze("operation-1")).toMatchObject({ owner: "operation-1", messages: [] })
+		})
+
+		it("does not let a tokenless release free an active edit", () => {
+			const { queue, id } = queued()
+			const token = queue.beginEdit(id)!
+			expect(queue.releaseMessage(id)).toBe(false)
+			expect(queue.claimNextMessage()).toBeUndefined()
+			expect(queue.commitEdit(id, token, "edited")).toBe(true)
+			expect(queue.claimNextMessage()?.text).toBe("edited")
+		})
+
+		it("does not overwrite a live queue when restoring a snapshot", () => {
+			const source = new MessageQueueService()
+			source.addMessage("older")
+			const snapshot = source.freeze("handoff")!
+			const target = new MessageQueueService()
+			const live = target.addMessage("live")!
+			expect(target.restoreSnapshot("handoff", snapshot.messages)).toBe(false)
+			expect(target.messages).toEqual([live])
 		})
 
 		it("gives no token when the message is gone or a consumer holds it", () => {

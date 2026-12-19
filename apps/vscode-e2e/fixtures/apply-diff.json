@@ -1,6 +1,30 @@
 {
 	"fixtures": [
 		{
+			"match": { "userMessage": "APPLY_DIFF_LITERAL_CRLF" },
+			"response": { "toolCalls": [{ "name": "apply_diff", "arguments": "{\"file_path\":\"apply-diff-tool-fixture/literal.txt\",\"old_string\":\"old\",\"new_string\":\"new\\nline\"}", "id": "call_literal_crlf" }] }
+		},
+		{
+			"match": { "userMessage": "APPLY_DIFF_LITERAL_LF" },
+			"response": { "toolCalls": [{ "name": "apply_diff", "arguments": "{\"file_path\":\"apply-diff-tool-fixture/literal.txt\",\"old_string\":\"old\",\"new_string\":\"new\"}", "id": "call_literal_lf" }] }
+		},
+		{
+			"match": { "userMessage": "APPLY_DIFF_LITERAL_EMPTY" },
+			"response": { "toolCalls": [{ "name": "apply_diff", "arguments": "{\"file_path\":\"apply-diff-tool-fixture/literal.txt\",\"old_string\":\"old\\r\\n\",\"new_string\":\"\"}", "id": "call_literal_empty" }] }
+		},
+		{
+			"match": { "toolCallId": "call_literal_crlf" },
+			"response": { "toolCalls": [{ "name": "attempt_completion", "arguments": "{\"result\":\"Done\"}", "id": "call_literal_crlf_done" }] }
+		},
+		{
+			"match": { "toolCallId": "call_literal_lf" },
+			"response": { "toolCalls": [{ "name": "attempt_completion", "arguments": "{\"result\":\"Done\"}", "id": "call_literal_lf_done" }] }
+		},
+		{
+			"match": { "toolCallId": "call_literal_empty" },
+			"response": { "toolCalls": [{ "name": "attempt_completion", "arguments": "{\"result\":\"Done\"}", "id": "call_literal_empty_done" }] }
+		},
+		{
 			"match": {
 				"userMessage": "APPLY_DIFF_SIMPLE_SMOKE"
 			},

@@ -137,6 +137,8 @@
 		}
 	},
 	"info": {
+		"task_complete": "Tarefa concluída",
+		"agent_question": "Pergunta: {{question}}",
 		"clipboard_copy": "Prompt do sistema copiado com sucesso para a área de transferência",
 		"custom_storage_path_set": "Caminho de armazenamento personalizado definido: {{path}}",
 		"default_storage_path": "Retornado ao caminho de armazenamento padrão",

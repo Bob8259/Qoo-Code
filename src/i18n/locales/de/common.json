@@ -132,6 +132,8 @@
 		}
 	},
 	"info": {
+		"task_complete": "Aufgabe abgeschlossen",
+		"agent_question": "Frage: {{question}}",
 		"clipboard_copy": "Systemnachricht erfolgreich in die Zwischenablage kopiert",
 		"custom_storage_path_set": "Benutzerdefinierter Speicherpfad festgelegt: {{path}}",
 		"default_storage_path": "Auf Standardspeicherpfad zurückgesetzt",

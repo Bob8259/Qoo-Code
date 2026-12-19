@@ -134,6 +134,8 @@
 		}
 	},
 	"info": {
+		"task_complete": "Zadanie ukończone",
+		"agent_question": "Pytanie: {{question}}",
 		"clipboard_copy": "Komunikat systemowy został pomyślnie skopiowany do schowka",
 		"custom_storage_path_set": "Ustawiono niestandardową ścieżkę przechowywania: {{path}}",
 		"default_storage_path": "Wznowiono używanie domyślnej ścieżki przechowywania",

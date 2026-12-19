@@ -137,6 +137,8 @@
 		}
 	},
 	"info": {
+		"task_complete": "Tasca completada",
+		"agent_question": "Pregunta: {{question}}",
 		"clipboard_copy": "Missatge del sistema copiat correctament al portapapers",
 		"custom_storage_path_set": "Ruta d'emmagatzematge personalitzada establerta: {{path}}",
 		"default_storage_path": "S'ha reprès l'ús de la ruta d'emmagatzematge predeterminada",

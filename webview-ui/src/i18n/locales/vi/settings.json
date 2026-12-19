@@ -744,6 +744,10 @@
 			"label": "Bật chuyển văn bản thành giọng nói",
 			"description": "Khi được bật, Zoo sẽ đọc to các phản hồi của nó bằng chức năng chuyển văn bản thành giọng nói.",
 			"speedLabel": "Tốc độ"
+		},
+		"os": {
+			"label": "Hiển thị thông báo của hệ điều hành",
+			"description": "Khi được bật, Zoo sẽ hiển thị thông báo hệ thống khi tác vụ hoàn tất hoặc đặt câu hỏi."
 		}
 	},
 	"contextManagement": {

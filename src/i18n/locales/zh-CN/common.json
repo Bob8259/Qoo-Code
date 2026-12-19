@@ -136,6 +136,8 @@
 		}
 	},
 	"info": {
+		"task_complete": "任务已完成",
+		"agent_question": "问题：{{question}}",
 		"clipboard_copy": "系统消息已成功复制到剪贴板",
 		"custom_storage_path_set": "自定义存储路径已设置：{{path}}",
 		"default_storage_path": "已恢复使用默认存储路径",

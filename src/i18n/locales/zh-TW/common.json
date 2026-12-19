@@ -131,6 +131,8 @@
 		}
 	},
 	"info": {
+		"task_complete": "工作已完成",
+		"agent_question": "問題：{{question}}",
 		"clipboard_copy": "系統訊息已成功複製到剪貼簿",
 		"custom_storage_path_set": "自訂儲存路徑已設定：{{path}}",
 		"default_storage_path": "已恢復使用預設儲存路徑",

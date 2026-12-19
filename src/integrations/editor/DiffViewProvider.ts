@@ -246,7 +246,7 @@ export class DiffViewProvider {
 		})
 	}
 
-	async update(accumulatedContent: string, isFinal: boolean) {
+	async update(accumulatedContent: string, isFinal: boolean, preserveExactContent = false) {
 		if (!this.relPath || !this.activeLineController || !this.fadedOverlayController) {
 			throw new Error("Required values not set")
 		}
@@ -263,6 +263,24 @@ export class DiffViewProvider {
 
 		if (!diffEditor || !document) {
 			throw new Error("User closed text editor, unable to edit file...")
+		}
+
+		if (isFinal && preserveExactContent) {
+			const fullRange = new vscode.Range(document.positionAt(0), document.positionAt(document.getText().length))
+			const applied = await diffEditor.edit((edit) => {
+				edit.replace(fullRange, accumulatedContent)
+				if (this.originalContent?.includes("\r\n")) {
+					edit.setEndOfLine(vscode.EndOfLine.CRLF)
+				} else if (this.originalContent?.includes("\n")) {
+					edit.setEndOfLine(vscode.EndOfLine.LF)
+				}
+			})
+			if (!applied) {
+				throw new Error("Unable to apply the file edit")
+			}
+			this.fadedOverlayController.clear()
+			this.activeLineController.clear()
+			return
 		}
 
 		// Place cursor at the beginning of the diff editor to keep it out of
@@ -302,7 +320,7 @@ export class DiffViewProvider {
 			// Preserve empty last line if original content had one.
 			const hasEmptyLastLine = this.originalContent?.endsWith("\n")
 
-			if (hasEmptyLastLine && !accumulatedContent.endsWith("\n")) {
+			if (!preserveExactContent && hasEmptyLastLine && !accumulatedContent.endsWith("\n")) {
 				accumulatedContent += "\n"
 			}
 
@@ -331,7 +349,7 @@ export class DiffViewProvider {
 		userEdits: string | undefined
 		finalContent: string | undefined
 	}> {
-		if (!this.relPath || !this.newContent || !this.activeDiffEditor) {
+		if (!this.relPath || this.newContent === undefined || !this.activeDiffEditor) {
 			return { newProblemsMessage: undefined, userEdits: undefined, finalContent: undefined }
 		}
 

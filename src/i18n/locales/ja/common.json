@@ -131,6 +131,8 @@
 		}
 	},
 	"info": {
+		"task_complete": "タスクが完了しました",
+		"agent_question": "質問: {{question}}",
 		"clipboard_copy": "システムメッセージがクリップボードに正常にコピーされました",
 		"custom_storage_path_set": "カスタムストレージパスが設定されました：{{path}}",
 		"default_storage_path": "デフォルトのストレージパスに戻りました",

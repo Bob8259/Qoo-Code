@@ -173,6 +173,32 @@ suite("Roo Code apply_diff Tool", function () {
 		await sleep(100)
 	})
 
+	for (const fixture of [
+		{ tag: "CRLF", original: "old\r\ntail\r\n", expected: "new\r\nline\r\ntail\r\n" },
+		{ tag: "LF", original: "old\ntail", expected: "new\ntail" },
+		{ tag: "EMPTY", original: "old\r\n", expected: "" },
+	]) {
+		test(`saves literal edits with exact content: ${fixture.tag}`, async function () {
+			const filePath = path.join(testDir, "literal.txt")
+			await fs.writeFile(filePath, fixture.original)
+			await waitUntilCompleted({
+				api: globalThis.api,
+				start: () =>
+					globalThis.api.startNewTask({
+						configuration: {
+							mode: "code",
+							autoApprovalEnabled: true,
+							alwaysAllowWrite: true,
+							alwaysAllowReadOnly: true,
+						},
+						text: `APPLY_DIFF_LITERAL_${fixture.tag}`,
+					}),
+				timeout: 60_000,
+			})
+			assert.strictEqual(await fs.readFile(filePath, "utf8"), fixture.expected)
+		})
+	}
+
 	test("Should apply diff to modify existing file content", async function () {
 		const api = globalThis.api
 		const messages: ClineMessage[] = []
