@@ -53,7 +53,7 @@ export interface CommandListInspection {
  */
 export function commandListConfiguration(folderResource?: vscode.Uri): vscode.WorkspaceConfiguration {
 	return vscode.workspace.getConfiguration(
-		Package.name,
+		Package.namespace,
 		folderResource ?? vscode.workspace.workspaceFolders?.[0]?.uri,
 	)
 }

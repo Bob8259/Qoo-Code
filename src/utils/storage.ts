@@ -17,7 +17,7 @@ export async function getStorageBasePath(defaultPath: string): Promise<string> {
 
 	try {
 		// This is the line causing the error in tests
-		const config = vscode.workspace.getConfiguration(Package.name)
+		const config = vscode.workspace.getConfiguration(Package.namespace)
 		customStoragePath = config.get<string>("customStoragePath", "")
 	} catch {
 		console.warn("Could not access VSCode configuration - using default path")
@@ -30,13 +30,13 @@ export async function getStorageBasePath(defaultPath: string): Promise<string> {
 	}
 
 	try {
-		// Ensure custom path exists
-		await fs.mkdir(customStoragePath, { recursive: true })
+		// Treat the configured path as a parent: it may also be used by another extension.
+		// Do not inspect or migrate data at the parent, whose ownership is ambiguous.
+		const qooStoragePath = path.join(customStoragePath, "qoo-code")
+		await fs.mkdir(qooStoragePath, { recursive: true })
+		await fs.access(qooStoragePath, fsConstants.R_OK | fsConstants.W_OK | fsConstants.X_OK)
 
-		// Check directory write permission without creating temp files
-		await fs.access(customStoragePath, fsConstants.R_OK | fsConstants.W_OK | fsConstants.X_OK)
-
-		return customStoragePath
+		return qooStoragePath
 	} catch (error) {
 		// If path is unusable, report error and fall back to default path
 		console.error(`Custom storage path is unusable: ${error instanceof Error ? error.message : String(error)}`)
@@ -89,7 +89,7 @@ export async function promptForCustomStoragePath(): Promise<void> {
 
 	let currentPath = ""
 	try {
-		const currentConfig = vscode.workspace.getConfiguration(Package.name)
+		const currentConfig = vscode.workspace.getConfiguration(Package.namespace)
 		currentPath = currentConfig.get<string>("customStoragePath", "")
 	} catch {
 		console.error("Could not access configuration")
@@ -124,7 +124,7 @@ export async function promptForCustomStoragePath(): Promise<void> {
 	// If user canceled the operation, result will be undefined
 	if (result !== undefined) {
 		try {
-			const currentConfig = vscode.workspace.getConfiguration(Package.name)
+			const currentConfig = vscode.workspace.getConfiguration(Package.namespace)
 			await currentConfig.update("customStoragePath", result, vscode.ConfigurationTarget.Global)
 
 			if (result) {

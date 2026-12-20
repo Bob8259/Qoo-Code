@@ -1,4 +1,5 @@
 import * as vscode from "vscode"
+import * as path from "path"
 import { makeWorkspaceConfiguration } from "../../test-utils/vscode"
 
 vi.mock("fs/promises", async () => {
@@ -19,12 +20,13 @@ describe("getStorageBasePath - customStoragePath", () => {
 	})
 
 	it("returns the configured custom path when it is writable", async () => {
-		const customPath = "/test/storage/path"
+		const customPath = path.join("/test/storage/path", "qoo-code")
 		vi.spyOn(vscode.workspace, "getConfiguration").mockReturnValue(
-			makeWorkspaceConfiguration({ customStoragePath: customPath }),
+			makeWorkspaceConfiguration({ customStoragePath: path.dirname(customPath) }),
 		)
 
 		const fsPromises = await import("fs/promises")
+		vi.mocked(fsPromises.access).mockResolvedValueOnce(undefined)
 		const { getStorageBasePath } = await import("../storage")
 
 		const result = await getStorageBasePath(defaultPath)
@@ -35,10 +37,10 @@ describe("getStorageBasePath - customStoragePath", () => {
 	})
 
 	it("falls back to default and shows an error when custom path is not writable", async () => {
-		const customPath = "/test/storage/unwritable"
+		const customPath = path.join("/test/storage/unwritable", "qoo-code")
 
 		vi.spyOn(vscode.workspace, "getConfiguration").mockReturnValue(
-			makeWorkspaceConfiguration({ customStoragePath: customPath }),
+			makeWorkspaceConfiguration({ customStoragePath: path.dirname(customPath) }),
 		)
 
 		const showErrorSpy = vi.spyOn(vscode.window, "showErrorMessage").mockResolvedValue(undefined)
@@ -81,10 +83,10 @@ describe("getStorageBasePath - customStoragePath", () => {
 	})
 
 	it("falls back to default when mkdir fails and does not attempt access", async () => {
-		const customPath = "/test/storage/failmkdir"
+		const customPath = path.join("/test/storage/failmkdir", "qoo-code")
 
 		vi.spyOn(vscode.workspace, "getConfiguration").mockReturnValue(
-			makeWorkspaceConfiguration({ customStoragePath: customPath }),
+			makeWorkspaceConfiguration({ customStoragePath: path.dirname(customPath) }),
 		)
 
 		const showErrorSpy = vi.spyOn(vscode.window, "showErrorMessage").mockResolvedValue(undefined)
@@ -110,9 +112,9 @@ describe("getStorageBasePath - customStoragePath", () => {
 	})
 
 	it("passes the correct permission flags (R_OK | W_OK | X_OK) to fs.access", async () => {
-		const customPath = "/test/storage/path"
+		const customPath = path.join("/test/storage/path", "qoo-code")
 		vi.spyOn(vscode.workspace, "getConfiguration").mockReturnValue(
-			makeWorkspaceConfiguration({ customStoragePath: customPath }),
+			makeWorkspaceConfiguration({ customStoragePath: path.dirname(customPath) }),
 		)
 
 		const fsPromises = await import("fs/promises")
@@ -127,9 +129,9 @@ describe("getStorageBasePath - customStoragePath", () => {
 	})
 
 	it("falls back when directory is readable but not writable (partial permissions)", async () => {
-		const customPath = "/test/storage/readonly"
+		const customPath = path.join("/test/storage/readonly", "qoo-code")
 		vi.spyOn(vscode.workspace, "getConfiguration").mockReturnValue(
-			makeWorkspaceConfiguration({ customStoragePath: customPath }),
+			makeWorkspaceConfiguration({ customStoragePath: path.dirname(customPath) }),
 		)
 
 		const showErrorSpy = vi.spyOn(vscode.window, "showErrorMessage").mockResolvedValue(undefined)

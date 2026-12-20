@@ -1,5 +1,7 @@
 import { publisher, name, version } from "../package.json"
 
+const namespace = process.env.PKG_NAMESPACE || "qoo-code"
+
 // These ENV variables can be defined by ESBuild when building the extension
 // in order to override the values in package.json. This allows us to build
 // different extension variants with the same package.json file.
@@ -9,8 +11,9 @@ import { publisher, name, version } from "../package.json"
 export const Package = {
 	publisher,
 	name: process.env.PKG_NAME || name,
+	namespace,
 	version: process.env.PKG_VERSION || version,
-	outputChannel: process.env.PKG_OUTPUT_CHANNEL || "Zoo-Code",
+	outputChannel: process.env.PKG_OUTPUT_CHANNEL || "Qoo-Code",
 	releaseChannel: process.env.PKG_RELEASE_CHANNEL || "stable",
 	sha: process.env.PKG_SHA,
 } as const

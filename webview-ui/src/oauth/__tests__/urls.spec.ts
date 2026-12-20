@@ -3,6 +3,11 @@ import { Package } from "@roo/package"
 import { getCallbackUrl, getOpenRouterAuthUrl, getRequestyAuthUrl, getZooCodeAuthUrl } from "../urls"
 
 describe("OAuth URLs", () => {
+	it("directs provider callbacks to Qoo's extension identity", () => {
+		for (const provider of ["openrouter", "requesty", "auth-callback"]) {
+			expect(decodeURIComponent(getCallbackUrl(provider))).toBe(`vscode://QooCodeLocal.qoo-code/${provider}`)
+		}
+	})
 	it.each([undefined, "", "vscode-insiders", "cursor"])("encodes callback URLs for scheme %s", (scheme) => {
 		expect(getCallbackUrl("auth-callback", scheme)).toBe(
 			encodeURIComponent(`${scheme || "vscode"}://${Package.publisher}.${Package.name}/auth-callback`),

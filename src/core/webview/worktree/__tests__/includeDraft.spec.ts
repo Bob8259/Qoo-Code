@@ -16,7 +16,7 @@ describe("openWorktreeIncludeDraft", () => {
 			await openWorktreeIncludeDraft(content)
 			expect(vscode.workspace.openTextDocument).toHaveBeenCalledExactlyOnceWith({
 				content,
-				language: "worktreeinclude",
+				language: "qoo-worktreeinclude",
 			})
 			expect(vscode.window.showTextDocument).toHaveBeenCalledExactlyOnceWith(document, { preview: false })
 			expect(document.save).not.toHaveBeenCalled()

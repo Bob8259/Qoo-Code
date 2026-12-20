@@ -19,7 +19,7 @@ export const handleNewTask = async (
 	}
 
 	if (!prompt) {
-		await vscode.commands.executeCommand(`${Package.name}.SidebarProvider.focus`)
+		await vscode.commands.executeCommand(`${Package.namespace}.SidebarProvider.focus`)
 		return
 	}
 

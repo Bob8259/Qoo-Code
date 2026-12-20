@@ -78,7 +78,7 @@ describe("processor factories", () => {
 				undefined,
 				batchSize,
 			)
-			expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.name)
+			expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.namespace)
 			expect(configuration.get).toHaveBeenCalledWith("codeIndex.embeddingBatchSize", BATCH_SEGMENT_THRESHOLD)
 		},
 	)

@@ -229,7 +229,7 @@ export async function handleGetWorktreeDefaults(_provider: ClineProvider): Promi
 	const workspaceFolders = vscode.workspace.workspaceFolders
 	const projectName = workspaceFolders?.[0]?.name || "project"
 
-	const dotRooPath = path.join(os.homedir(), ".roo")
+	const dotRooPath = path.join(os.homedir(), ".qoo")
 	const suggestedPath = path.join(dotRooPath, "worktrees", `${projectName}-${suffix}`)
 
 	return {

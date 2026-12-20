@@ -68,7 +68,7 @@ describe("API - startNewTask routing", () => {
 			expect(editor.on).toHaveBeenCalledWith(RooCodeEventName.TaskCompleted, expect.any(Function))
 		} else {
 			expect(vscode.commands.executeCommand).toHaveBeenCalledExactlyOnceWith(
-				`${Package.name}.SidebarProvider.focus`,
+				`${Package.namespace}.SidebarProvider.focus`,
 			)
 			expect(providerFactory.createInNewTab).not.toHaveBeenCalled()
 			expect(editor.on).not.toHaveBeenCalled()

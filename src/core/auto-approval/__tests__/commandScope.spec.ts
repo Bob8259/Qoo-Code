@@ -449,10 +449,10 @@ describe("resolveWorkspaceWriteTarget", () => {
 		mockConfiguration({ inspect: { key: "deniedCommands", workspaceFolderValue: ["pnpm docker"] } })
 
 		expect(resolveWorkspaceWriteTarget("deniedCommands")).toBe(vscode.ConfigurationTarget.WorkspaceFolder)
-		expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.name, folderA)
+		expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.namespace, folderA)
 		// Only the first folder is ever in scope: reading any other folder's
 		// configuration would silently target the wrong folder's settings file.
-		expect(vscode.workspace.getConfiguration).not.toHaveBeenCalledWith(Package.name, folderB)
+		expect(vscode.workspace.getConfiguration).not.toHaveBeenCalledWith(Package.namespace, folderB)
 	})
 
 	it.each([undefined, [] as { uri: unknown }[]])(
@@ -463,7 +463,7 @@ describe("resolveWorkspaceWriteTarget", () => {
 
 			// No resource means no folder value, so the folder target stays unreachable.
 			expect(resolveWorkspaceWriteTarget("deniedCommands")).toBe(vscode.ConfigurationTarget.Workspace)
-			expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.name, undefined)
+			expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.namespace, undefined)
 		},
 	)
 })
@@ -568,7 +568,7 @@ it("workspaceCommandListsEnabled: keeps the workspace layers disabled when the g
 // workspace-layer value is platform behavior.
 it("manifest: declares the gate as a default-off, application-scoped boolean", () => {
 	const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "../../../package.json"), "utf8"))
-	const gate = manifest.contributes.configuration.properties["zoo-code.workspaceCommandListsEnabled"]
+	const gate = manifest.contributes.configuration.properties["qoo-code.workspaceCommandListsEnabled"]
 
 	expect(gate.type).toBe("boolean")
 	expect(gate.default).toBe(false)
@@ -584,8 +584,8 @@ it("manifest: declares the command-list keys at resource scope so a folder value
 	const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "../../../package.json"), "utf8"))
 	const properties = manifest.contributes.configuration.properties
 
-	expect(properties["zoo-code.allowedCommands"].scope).toBe("resource")
-	expect(properties["zoo-code.deniedCommands"].scope).toBe("resource")
+	expect(properties["qoo-code.allowedCommands"].scope).toBe("resource")
+	expect(properties["qoo-code.deniedCommands"].scope).toBe("resource")
 })
 
 it("persisted-settings schema: defaults the gate to disabled", () => {
@@ -832,7 +832,7 @@ it("checkAutoApproval command: enforces the deny entries of the folder the task'
 	})
 
 	expect(result).toEqual({ decision: "deny", autoDeny: { kind: "denylist", command: "rm file", pattern: "rm" } })
-	expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.name, folderB)
+	expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.namespace, folderB)
 })
 
 it("checkAutoApproval command: does not apply another root's deny entries to a task outside it", async () => {
@@ -909,9 +909,9 @@ it("checkAutoApproval command: composes a command without a cwd from the global 
 		decision: "deny",
 		autoDeny: { kind: "denylist", command: "date -u", pattern: "date" },
 	})
-	expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.name, folderA)
+	expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.namespace, folderA)
 	// Reading folder B instead would judge the command against a folder the window never defaults to.
-	expect(vscode.workspace.getConfiguration).not.toHaveBeenCalledWith(Package.name, folderB)
+	expect(vscode.workspace.getConfiguration).not.toHaveBeenCalledWith(Package.namespace, folderB)
 })
 
 it("checkAutoApproval command: still lets a global deny entry veto a command whose cwd names no workspace root", async () => {
@@ -993,7 +993,7 @@ it("checkAutoApproval command: in a single-folder window reads exactly the same 
 	})
 
 	expect(result).toEqual({ decision: "deny", autoDeny: { kind: "denylist", command: "echo hi", pattern: "echo" } })
-	expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.name, folderA)
+	expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.namespace, folderA)
 })
 
 it("checkAutoApproval command: enforces the deny entries of a filesystem-root workspace folder", async () => {
@@ -1016,7 +1016,7 @@ it("checkAutoApproval command: enforces the deny entries of a filesystem-root wo
 	})
 
 	expect(result).toEqual({ decision: "deny", autoDeny: { kind: "denylist", command: "echo hi", pattern: "echo" } })
-	expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.name, rootUri)
+	expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.namespace, rootUri)
 })
 
 // Enforcement decides a command through the layer split the composition
@@ -1139,7 +1139,7 @@ it("checkAutoApproval command: decides a command in a filesystem-root workspace 
 		decision: "deny",
 		autoDeny: { kind: "denylist", command: "docker ps", pattern: "*" },
 	})
-	expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.name, rootUri)
+	expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.namespace, rootUri)
 })
 
 // Enforcement reads the user-level layer live. The state copy is what activation
@@ -1541,7 +1541,7 @@ it.skipIf(!directoryLinksAvailable)(
 			})
 
 			expect(result).toEqual({ decision: "approve" })
-			expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.name, linkUri)
+			expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.namespace, linkUri)
 		} finally {
 			fs.rmSync(baseDir, { recursive: true, force: true })
 		}
@@ -1701,7 +1701,7 @@ it("checkAutoApproval command: keeps a healthy folder's deny when an unrelated r
 	})
 
 	expect(result).toEqual({ decision: "deny", autoDeny: { kind: "denylist", command: "echo hi", pattern: "echo" } })
-	expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.name, healthyUri)
+	expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.namespace, healthyUri)
 })
 
 it("checkAutoApproval command: keeps an unresolvable root that may hold the cwd from falling through to an enclosing root's allow", async () => {
@@ -1864,7 +1864,7 @@ it("checkAutoApproval command: judges a cwd inside a deeper root by that root's 
 	})
 
 	expect(result).toEqual({ decision: "deny", autoDeny: { kind: "denylist", command: "echo hi", pattern: "echo" } })
-	expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.name, innerUri)
+	expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.namespace, innerUri)
 })
 
 it("checkAutoApproval command: judges a cwd inside a symlinked root by that root's layer when an outer root also contains it lexically", async () => {
@@ -1902,7 +1902,7 @@ it("checkAutoApproval command: judges a cwd inside a symlinked root by that root
 	// The deepest canonical match wins over the shallower lexical containment, so the
 	// symlinked root's deny decides the command that runs inside it.
 	expect(result).toEqual({ decision: "deny", autoDeny: { kind: "denylist", command: "echo hi", pattern: "echo" } })
-	expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.name, linkUri)
+	expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.namespace, linkUri)
 })
 
 it("realpathSync reports the on-disk case of a directory created with mixed case", () => {
@@ -1960,7 +1960,7 @@ it.skipIf(process.platform !== "win32")(
 
 			// The folder list applies, so the cwd's case did not lose the layer.
 			expect(result).toEqual({ decision: "approve" })
-			expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.name, rootUri)
+			expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.namespace, rootUri)
 		} finally {
 			fs.rmSync(baseDir, { recursive: true, force: true })
 		}

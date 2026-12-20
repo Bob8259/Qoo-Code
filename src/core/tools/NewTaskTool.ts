@@ -54,7 +54,7 @@ export class NewTaskTool extends BaseTool<"new_task"> {
 
 			// Use the package name as the VSCode configuration namespace.
 			const requireTodos = vscode.workspace
-				.getConfiguration(Package.name)
+				.getConfiguration(Package.namespace)
 				.get<boolean>("newTaskRequireTodos", false)
 
 			// Check if todos are required based on VSCode setting.

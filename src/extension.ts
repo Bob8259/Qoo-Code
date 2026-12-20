@@ -103,7 +103,7 @@ async function checkWorktreeAutoOpen(
 			// Open the Zoo Code sidebar with a slight delay to ensure UI is ready
 			setTimeout(async () => {
 				try {
-					await vscode.commands.executeCommand("zoo-code.plusButtonClicked")
+					await vscode.commands.executeCommand(`${Package.namespace}.plusButtonClicked`)
 				} catch (error) {
 					outputChannel.appendLine(
 						`[Worktree] Error auto-opening sidebar: ${error instanceof Error ? error.message : String(error)}`,
@@ -128,7 +128,7 @@ export async function activate(context: vscode.ExtensionContext) {
 	// channel and the console, so a restart-persistence investigation can
 	// order UI-message writer activity across extension-host restarts.
 	setPersistenceTraceSink(createDualLogger(createOutputChannelLogger(outputChannel)))
-	outputChannel.appendLine(`${Package.name} extension activated - ${JSON.stringify(Package)}`)
+	outputChannel.appendLine(`${Package.namespace} extension activated - ${JSON.stringify(Package)}`)
 
 	// Migrate old settings to new
 	await migrateSettings(context, outputChannel)
@@ -358,7 +358,7 @@ export async function activate(context: vscode.ExtensionContext) {
 	registerTerminalActions(context)
 
 	// Allows other extensions to activate once Roo is ready.
-	vscode.commands.executeCommand(`${Package.name}.activationCompleted`)
+	vscode.commands.executeCommand(`${Package.namespace}.activationCompleted`)
 
 	// Implements the `RooCodeAPI` interface.
 	const socketPath = process.env.ROO_CODE_IPC_SOCKET_PATH
@@ -430,7 +430,7 @@ export async function activate(context: vscode.ExtensionContext) {
 // This method is called when your extension is deactivated.
 export async function deactivate() {
 	tracePersistenceEvent("shutdown")
-	outputChannel.appendLine(`${Package.name} extension deactivated`)
+	outputChannel.appendLine(`${Package.namespace} extension deactivated`)
 
 	if (cloudService && CloudService.hasInstance()) {
 		try {

@@ -30,7 +30,7 @@ export class CodeActionProvider implements vscode.CodeActionProvider {
 		context: vscode.CodeActionContext,
 	): vscode.ProviderResult<(vscode.CodeAction | vscode.Command)[]> {
 		try {
-			if (!vscode.workspace.getConfiguration(Package.name).get<boolean>("enableCodeActions", true)) {
+			if (!vscode.workspace.getConfiguration(Package.namespace).get<boolean>("enableCodeActions", true)) {
 				return []
 			}
 

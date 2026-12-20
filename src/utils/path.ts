@@ -141,7 +141,7 @@ const DEFAULT_ROOT_RESOLUTION: WorkspaceRootResolution = "activeEditor"
 function getRootResolutionStrategy(): WorkspaceRootResolution {
 	try {
 		const value = vscode.workspace
-			.getConfiguration(Package.name)
+			.getConfiguration(Package.namespace)
 			.get<string>("workspace.rootResolution", DEFAULT_ROOT_RESOLUTION)
 		return value === "firstFolder" ? "firstFolder" : DEFAULT_ROOT_RESOLUTION
 	} catch {

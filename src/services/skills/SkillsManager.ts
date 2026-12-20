@@ -88,9 +88,9 @@ export class SkillsManager {
 	 * Discover all skills from global and project directories.
 	 * Supports both generic skills (skills/) and mode-specific skills (skills-{mode}/).
 	 * Also supports symlinks:
-	 * - .roo/skills can be a symlink to a directory containing skill subdirectories
-	 * - .roo/skills/[dirname] can be a symlink to a skill directory
-	 * - .roo/skills/[dirname] can be a symlink to a container of skill directories
+	 * - .qoo/skills can be a symlink to a directory containing skill subdirectories
+	 * - .qoo/skills/[dirname] can be a symlink to a skill directory
+	 * - .qoo/skills/[dirname] can be a symlink to a container of skill directories
 	 */
 	async discoverSkills(): Promise<void> {
 		const run = this.discoveryQueue.then(() => this.runDiscovery())
@@ -156,7 +156,7 @@ export class SkillsManager {
 	 * Handles symlink cases:
 	 * 1. The skills directory itself is a symlink (resolved by directoryExists using realpath)
 	 * 2. Individual skill subdirectories are symlinks
-	 * 3. Symlinked container of skills (e.g., .roo/skills/shared -> /repo/skills).
+	 * 3. Symlinked container of skills (e.g., .qoo/skills/shared -> /repo/skills).
 	 *    Only symlinks are treated as containers, and only one level deep.
 	 *
 	 * On name collisions the last loaded skill wins. Containers are loaded first
@@ -589,7 +589,7 @@ export class SkillsManager {
 			if (!provider?.cwd) {
 				throw new Error(t("skills:errors.no_workspace"))
 			}
-			baseDir = path.join(provider.cwd, ".roo")
+			baseDir = path.join(provider.cwd, ".qoo")
 		}
 
 		// Always use the generic skills directory (mode info stored in frontmatter now)
@@ -702,7 +702,7 @@ Add your skill instructions here.
 			if (!provider?.cwd) {
 				throw new Error(t("skills:errors.no_workspace"))
 			}
-			baseDir = path.join(provider.cwd, ".roo")
+			baseDir = path.join(provider.cwd, ".qoo")
 		}
 
 		// Determine source and destination directories. The source comes from the
@@ -711,7 +711,7 @@ Add your skill instructions here.
 		const sourceDir = path.dirname(skill.path)
 		const sourceRoot = path.join(baseDir, currentMode ? `skills-${currentMode}` : "skills")
 
-		// Only move skills that live directly in the .roo source root (possibly through a
+		// Only move skills that live directly in the .qoo source root (possibly through a
 		// symlinked root). Skills sharing the same key may come from .agents, which is shared
 		// with other agents and must never be moved out from under them.
 		const realSourceRoot = await fs.realpath(sourceRoot).catch((error: unknown) => {
@@ -791,7 +791,7 @@ Add your skill instructions here.
 			}
 		}
 
-		// A direct skill can itself be a symlink (e.g. .roo/skills/foo -> ../../shared/foo).
+		// A direct skill can itself be a symlink (e.g. .qoo/skills/foo -> ../../shared/foo).
 		// The tree copy below would copy the link itself with verbatimSymlinks, and the copied
 		// link would resolve against a different parent and dangle. Move the link instead,
 		// keeping it pointed at the same target.
@@ -981,7 +981,7 @@ Add your skill instructions here.
 		const globalRooDir = getGlobalRooDirectory()
 		const globalAgentsDir = getGlobalAgentsDirectory()
 		const provider = this.providerRef.deref()
-		const projectRooDir = provider?.cwd ? path.join(provider.cwd, ".roo") : null
+		const projectRooDir = provider?.cwd ? path.join(provider.cwd, ".qoo") : null
 		const projectAgentsDir = provider?.cwd ? getProjectAgentsDirectoryForCwd(provider.cwd) : null
 
 		// Get list of modes to check for mode-specific skills
@@ -993,8 +993,8 @@ Add your skill instructions here.
 		//    (via Map.set replacement during discovery - same source+mode+name key gets replaced)
 		//
 		// Processing order (later directories override earlier ones at the same source level):
-		// - Global: .agents/skills first, then .roo/skills (so .roo wins)
-		// - Project: .agents/skills first, then .roo/skills (so .roo wins)
+		// - Global: .agents/skills first, then .qoo/skills (so .qoo wins)
+		// - Project: .agents/skills first, then .qoo/skills (so .qoo wins)
 
 		// Global .agents directories (lowest priority - shared across agents)
 		dirs.push({ dir: path.join(globalAgentsDir, "skills"), source: "global" })
@@ -1010,13 +1010,13 @@ Add your skill instructions here.
 			}
 		}
 
-		// Global .roo directories (Roo-specific, higher priority than .agents)
+		// Global .qoo directories (Roo-specific, higher priority than .agents)
 		dirs.push({ dir: path.join(globalRooDir, "skills"), source: "global" })
 		for (const mode of modesList) {
 			dirs.push({ dir: path.join(globalRooDir, `skills-${mode}`), source: "global", mode })
 		}
 
-		// Project .roo directories (highest priority)
+		// Project .qoo directories (highest priority)
 		if (projectRooDir) {
 			dirs.push({ dir: path.join(projectRooDir, "skills"), source: "project" })
 			for (const mode of modesList) {
@@ -1063,16 +1063,16 @@ Add your skill instructions here.
 		// Watch for changes in skills directories
 		const globalRooDir = getGlobalRooDirectory()
 		const globalAgentsDir = getGlobalAgentsDirectory()
-		const projectRooDir = path.join(provider.cwd, ".roo")
+		const projectRooDir = path.join(provider.cwd, ".qoo")
 		const projectAgentsDir = getProjectAgentsDirectoryForCwd(provider.cwd)
 
-		// Watch global .roo skills directory
+		// Watch global .qoo skills directory
 		this.watchDirectory(path.join(globalRooDir, "skills"))
 
 		// Watch global .agents skills directory
 		this.watchDirectory(path.join(globalAgentsDir, "skills"))
 
-		// Watch project .roo skills directory
+		// Watch project .qoo skills directory
 		this.watchDirectory(path.join(projectRooDir, "skills"))
 
 		// Watch project .agents skills directory
@@ -1081,7 +1081,7 @@ Add your skill instructions here.
 		// Watch mode-specific directories for all available modes
 		const modesList = await this.getAvailableModes()
 		for (const mode of modesList) {
-			// .roo mode-specific
+			// .qoo mode-specific
 			this.watchDirectory(path.join(globalRooDir, `skills-${mode}`))
 			this.watchDirectory(path.join(projectRooDir, `skills-${mode}`))
 			// .agents mode-specific

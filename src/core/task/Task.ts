@@ -5526,10 +5526,10 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 				{
 					todoListEnabled: apiConfiguration?.todoListEnabled ?? true,
 					useAgentRules:
-						vscode.workspace.getConfiguration(Package.name).get<boolean>("useAgentRules") ?? true,
+						vscode.workspace.getConfiguration(Package.namespace).get<boolean>("useAgentRules") ?? true,
 					enableSubfolderRules: enableSubfolderRules ?? false,
 					newTaskRequireTodos: vscode.workspace
-						.getConfiguration(Package.name)
+						.getConfiguration(Package.namespace)
 						.get<boolean>("newTaskRequireTodos", false),
 					isStealthModel: modelInfo?.isStealthModel,
 				},

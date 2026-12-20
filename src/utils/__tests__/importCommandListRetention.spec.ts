@@ -250,7 +250,7 @@ describe("imported command lists survive a later save", () => {
 	it("writes the imported command lists into the settings file", async () => {
 		expect((await runImport()).success).toBe(true)
 
-		expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.name, { fsPath: "/mock/workspace" })
+		expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.namespace, { fsPath: "/mock/workspace" })
 		expect(update).toHaveBeenCalledWith("allowedCommands", ["git", "imported"], vscode.ConfigurationTarget.Global)
 		expect(update).toHaveBeenCalledWith("deniedCommands", ["rm -rf"], vscode.ConfigurationTarget.Global)
 		// The import's own state write still holds the lists.

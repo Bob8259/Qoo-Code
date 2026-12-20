@@ -48,7 +48,7 @@ describe("handleNewTask", () => {
 	it("focuses the sidebar without executing an action when input is cancelled", async () => {
 		const getLastActive = vi.spyOn(tracker, "getLastActiveProvider")
 		await handleNewTask(undefined, tracker)
-		expect(vscode.commands.executeCommand).toHaveBeenCalledWith(`${Package.name}.SidebarProvider.focus`)
+		expect(vscode.commands.executeCommand).toHaveBeenCalledWith(`${Package.namespace}.SidebarProvider.focus`)
 		expect(ClineProvider.getInstance).not.toHaveBeenCalled()
 		expect(getLastActive).not.toHaveBeenCalled()
 		expect(provider.handleCodeAction).not.toHaveBeenCalled()

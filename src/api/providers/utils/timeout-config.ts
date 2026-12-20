@@ -11,7 +11,7 @@ function isValidTimeout(value: unknown): value is number {
 
 export function getApiRequestTimeout(): number {
 	const configTimeout = vscode.workspace
-		.getConfiguration(Package.name)
+		.getConfiguration(Package.namespace)
 		.get<number>("apiRequestTimeout", DEFAULT_TIMEOUT_SECONDS)
 
 	const seconds = isValidTimeout(configTimeout) ? configTimeout : DEFAULT_TIMEOUT_SECONDS

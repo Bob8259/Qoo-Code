@@ -2697,7 +2697,7 @@ describe("webviewMessageHandler - command list scope-aware persistence", () => {
 		// Read, target resolution, and write all run on the configuration scoped to
 		// the first workspace folder. The folder-target update is legal only on a
 		// resource-scoped configuration.
-		expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.name, mockWorkspaceFolderUri)
+		expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.namespace, mockWorkspaceFolderUri)
 		expect(update).toHaveBeenCalledWith("deniedCommands", ["docker"], vscode.ConfigurationTarget.WorkspaceFolder)
 		expect(update).toHaveBeenCalledWith("deniedCommands", ["aws"], vscode.ConfigurationTarget.Global)
 		expect(mockClineProvider.contextProxy.setValue).toHaveBeenCalledWith("deniedCommands", ["aws"])
@@ -2844,7 +2844,7 @@ describe("webviewMessageHandler - command list scope-aware persistence", () => {
 
 		// The capture, the failed write, and the undo all ran on the configuration
 		// scoped to the first workspace folder.
-		expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.name, mockWorkspaceFolderUri)
+		expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.namespace, mockWorkspaceFolderUri)
 		expect(update).toHaveBeenNthCalledWith(
 			2,
 			"deniedCommands",
@@ -4650,8 +4650,8 @@ describe("webviewMessageHandler - command list scope-aware persistence", () => {
 			updatedSettings: { deniedCommands: ["docker", "aws"] },
 		})
 
-		expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.name, mockWorkspaceFolderUri)
-		expect(vscode.workspace.getConfiguration).not.toHaveBeenCalledWith(Package.name, secondFolderUri)
+		expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.namespace, mockWorkspaceFolderUri)
+		expect(vscode.workspace.getConfiguration).not.toHaveBeenCalledWith(Package.namespace, secondFolderUri)
 		// The folder-target write the save does make goes to the first folder's layer.
 		expect(update).toHaveBeenCalledWith("deniedCommands", ["docker"], vscode.ConfigurationTarget.WorkspaceFolder)
 		expect(update).toHaveBeenCalledWith("deniedCommands", ["aws"], vscode.ConfigurationTarget.Global)

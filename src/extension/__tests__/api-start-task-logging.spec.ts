@@ -119,7 +119,7 @@ describe("API StartNewTask IPC", () => {
 		const handler = commandHandlers.at(-1)
 		await handler!("client-1", buildStartCommand({ requestId: "req-legacy" }))
 
-		expect(executeCommand).not.toHaveBeenCalledWith(`${Package.name}.SidebarProvider.focus`)
+		expect(executeCommand).not.toHaveBeenCalledWith(`${Package.namespace}.SidebarProvider.focus`)
 	})
 
 	it("answers a correlated start with exactly one sanitized success response", async () => {
@@ -221,7 +221,7 @@ describe("API StartNewTask IPC", () => {
 		await handler!("client-1", buildStartCommand())
 
 		expect(sentMessages).toHaveLength(0)
-		expect(executeCommand).not.toHaveBeenCalledWith(`${Package.name}.SidebarProvider.focus`)
+		expect(executeCommand).not.toHaveBeenCalledWith(`${Package.namespace}.SidebarProvider.focus`)
 	})
 
 	it("keeps the sidebar focus for direct API callers that do not opt out", async () => {
@@ -229,6 +229,6 @@ describe("API StartNewTask IPC", () => {
 
 		await api.startNewTask({ configuration: {} as RooCodeSettings, text: "direct caller" })
 
-		expect(executeCommand).toHaveBeenCalledWith(`${Package.name}.SidebarProvider.focus`)
+		expect(executeCommand).toHaveBeenCalledWith(`${Package.namespace}.SidebarProvider.focus`)
 	})
 })

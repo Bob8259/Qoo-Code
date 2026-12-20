@@ -5,7 +5,7 @@ import { BATCH_SEGMENT_THRESHOLD } from "../constants"
 export function getEmbeddingBatchSize(): number {
 	try {
 		return vscode.workspace
-			.getConfiguration(Package.name)
+			.getConfiguration(Package.namespace)
 			.get<number>("codeIndex.embeddingBatchSize", BATCH_SEGMENT_THRESHOLD)
 	} catch (error) {
 		console.warn(

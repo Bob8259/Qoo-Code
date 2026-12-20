@@ -15,6 +15,7 @@ vi.mock("vscode", () => ({
 vi.mock("../../../shared/package", () => ({
 	Package: {
 		name: "zoo-code",
+		namespace: "qoo-code",
 		publisher: "ZooCodeOrganization",
 		version: "1.0.0",
 		outputChannel: "Zoo-Code",
@@ -550,7 +551,7 @@ describe("newTaskTool", () => {
 			expect(mockPushToolResult).toHaveBeenCalledWith(expect.stringContaining("Delegated to child task"))
 		})
 
-		it("should check VSCode setting with Package.name configuration key", async () => {
+		it("should check VSCode setting with Package.namespace configuration key", async () => {
 			const mockGet = vi.fn().mockReturnValue(false)
 			const mockGetConfiguration = vi.fn().mockReturnValue({
 				get: mockGet,
@@ -574,8 +575,8 @@ describe("newTaskTool", () => {
 				toolCallId: "",
 			})
 
-			// Verify that VSCode configuration was accessed with Package.name
-			expect(mockGetConfiguration).toHaveBeenCalledWith("zoo-code")
+			// Verify that VSCode configuration was accessed with Package.namespace
+			expect(mockGetConfiguration).toHaveBeenCalledWith("qoo-code")
 			expect(mockGet).toHaveBeenCalledWith("newTaskRequireTodos", false)
 		})
 	})

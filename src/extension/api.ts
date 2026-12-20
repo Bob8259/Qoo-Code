@@ -237,7 +237,7 @@ export class API extends EventEmitter<RooCodeEvents> implements RooCodeAPI {
 			// IPC callers omit focus: executeCommand cannot be cancelled and a
 			// stalled webview launch would block the whole start.
 			if (startOptions?.focusSidebar ?? true) {
-				await vscode.commands.executeCommand(`${Package.name}.SidebarProvider.focus`)
+				await vscode.commands.executeCommand(`${Package.namespace}.SidebarProvider.focus`)
 			}
 
 			provider = this.sidebarProvider
@@ -269,7 +269,7 @@ export class API extends EventEmitter<RooCodeEvents> implements RooCodeAPI {
 	}
 
 	public async resumeTask(taskId: string): Promise<void> {
-		await vscode.commands.executeCommand(`${Package.name}.SidebarProvider.focus`)
+		await vscode.commands.executeCommand(`${Package.namespace}.SidebarProvider.focus`)
 		await this.waitForWebviewLaunch(5_000)
 
 		const { historyItem } = await this.sidebarProvider.getTaskWithId(taskId)

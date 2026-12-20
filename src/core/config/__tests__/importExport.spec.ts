@@ -835,7 +835,7 @@ describe("importExport", () => {
 			// `writeImportedCommandLists` reads the scoped configuration, so the
 			// lookup names the first workspace folder when one exists.
 			expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(
-				Package.name,
+				Package.namespace,
 				vscode.workspace.workspaceFolders?.[0]?.uri,
 			)
 			expect(update).toHaveBeenCalledWith(

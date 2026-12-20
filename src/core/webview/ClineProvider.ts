@@ -261,8 +261,8 @@ export class ClineProvider
 	// Used in package.json as the view's id. This value cannot be changed due
 	// to how VSCode caches views based on their id, and updating the id would
 	// break existing instances of the extension.
-	public static readonly sideBarId = `${Package.name}.SidebarProvider`
-	public static readonly tabPanelId = `${Package.name}.TabPanelProvider`
+	public static readonly sideBarId = `${Package.namespace}.SidebarProvider`
+	public static readonly tabPanelId = `${Package.namespace}.TabPanelProvider`
 	private static activeInstances: Set<ClineProvider> = new Set()
 	private webviewDisposables: vscode.Disposable[] = []
 	private pendingThemeFixtureProbes = new Map<
@@ -1111,7 +1111,7 @@ export class ClineProvider
 
 		// If no visible provider, try to show the sidebar view
 		if (!visibleProvider) {
-			await vscode.commands.executeCommand(`${Package.name}.SidebarProvider.focus`)
+			await vscode.commands.executeCommand(`${Package.namespace}.SidebarProvider.focus`)
 			// Wait briefly for the view to become visible
 			await delay(100)
 			visibleProvider = ClineProvider.getVisibleInstance()
@@ -2628,7 +2628,7 @@ export class ClineProvider
 			await fs.mkdir(mcpServersDir, { recursive: true })
 		} catch {
 			// Fallback to a relative path if directory creation fails
-			return path.join(os.homedir(), ".roo-code", "mcp")
+			return path.join(os.homedir(), ".qoo-code", "mcp")
 		}
 		return mcpServersDir
 	}
@@ -3529,7 +3529,7 @@ export class ClineProvider
 			...zooCodeState,
 			platform: process.platform,
 			arch: process.arch,
-			debug: vscode.workspace.getConfiguration(Package.name).get<boolean>("debug", false),
+			debug: vscode.workspace.getConfiguration(Package.namespace).get<boolean>("debug", false),
 			// Keep this last. A build can finish during an earlier await (McpToolStatus.tla).
 			mcpToolStatus: currentTask?.mcpToolStatus?.value ?? null,
 		}
@@ -4448,19 +4448,19 @@ export class ClineProvider
 			// affects the task while the workspace-command-lists gate is on; the settings dialog splits the scopes.
 			if (configuration.allowedCommands) {
 				await vscode.workspace
-					.getConfiguration(Package.name)
+					.getConfiguration(Package.namespace)
 					.update("allowedCommands", configuration.allowedCommands, vscode.ConfigurationTarget.Global)
 			}
 
 			if (configuration.deniedCommands) {
 				await vscode.workspace
-					.getConfiguration(Package.name)
+					.getConfiguration(Package.namespace)
 					.update("deniedCommands", configuration.deniedCommands, vscode.ConfigurationTarget.Global)
 			}
 
 			if (configuration.commandExecutionTimeout !== undefined) {
 				await vscode.workspace
-					.getConfiguration(Package.name)
+					.getConfiguration(Package.namespace)
 					.update(
 						"commandExecutionTimeout",
 						configuration.commandExecutionTimeout,
@@ -4474,7 +4474,7 @@ export class ClineProvider
 
 			// Register custom modes so the CustomModesManager knows about them.
 			// setValues writes to global state, but the manager overwrites that
-			// when it merges .roomodes + global settings on refresh.  Persisting
+			// when it merges .qoomodes + global settings on refresh.  Persisting
 			// via updateCustomMode ensures modes survive the merge cycle.
 			if (configuration.customModes?.length) {
 				for (const mode of configuration.customModes) {
@@ -4772,7 +4772,7 @@ export class ClineProvider
 			const packageJSON = this.context.extension?.packageJSON
 
 			this._appProperties = {
-				appName: packageJSON?.name ?? Package.name,
+				appName: packageJSON?.name ?? Package.namespace,
 				appVersion: packageJSON?.version ?? Package.version,
 				releaseChannel: Package.releaseChannel,
 				vscodeVersion: vscode.version,

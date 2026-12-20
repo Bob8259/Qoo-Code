@@ -46,7 +46,7 @@ export async function createDiagnosticsReport(options: {
 				remote: Boolean(vscode.env.remoteName),
 				workspaceFolderCount: vscode.workspace.workspaceFolders?.length ?? 0,
 				customStorageConfigured: Boolean(
-					vscode.workspace.getConfiguration(Package.name).get<string>("customStoragePath", ""),
+					vscode.workspace.getConfiguration(Package.namespace).get<string>("customStoragePath", ""),
 				),
 				colorThemeKind,
 			},

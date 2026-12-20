@@ -128,7 +128,7 @@ describe("seedCommandList", () => {
 		await seedCommandList(globalState, "allowedCommands")
 
 		// The folder layer reaches the seed only through a resource-scoped lookup.
-		expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.name, folderA)
+		expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.namespace, folderA)
 		expect(globalState.update).not.toHaveBeenCalled()
 		expect(globalState.get("allowedCommands")).toBeUndefined()
 	})
@@ -150,8 +150,8 @@ describe("seedCommandList", () => {
 
 		await seedCommandList(globalState, "allowedCommands")
 
-		expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.name, folderA)
-		expect(vscode.workspace.getConfiguration).not.toHaveBeenCalledWith(Package.name, folderB)
+		expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.namespace, folderA)
+		expect(vscode.workspace.getConfiguration).not.toHaveBeenCalledWith(Package.namespace, folderB)
 		expect(globalState.update).not.toHaveBeenCalled()
 	})
 
@@ -322,7 +322,7 @@ describe("seedCommandList", () => {
 
 		await seedCommandList(globalState, "allowedCommands")
 
-		expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.name, undefined)
+		expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(Package.namespace, undefined)
 		const config = vi.mocked(vscode.workspace.getConfiguration).mock.results[0].value
 		expect(config.inspect).toHaveBeenCalledWith("allowedCommands")
 		expect(globalState.update).toHaveBeenCalledExactlyOnceWith("allowedCommands", ["git"])
