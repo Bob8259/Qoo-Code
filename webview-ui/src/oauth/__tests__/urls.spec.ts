@@ -5,7 +5,7 @@ import { getCallbackUrl, getOpenRouterAuthUrl, getRequestyAuthUrl, getZooCodeAut
 describe("OAuth URLs", () => {
 	it("directs provider callbacks to Qoo's extension identity", () => {
 		for (const provider of ["openrouter", "requesty", "auth-callback"]) {
-			expect(decodeURIComponent(getCallbackUrl(provider))).toBe(`vscode://QooCodeLocal.qoo-code/${provider}`)
+			expect(decodeURIComponent(getCallbackUrl(provider))).toBe(`vscode://QooCodeLocal.zoo-code/${provider}`)
 		}
 	})
 	it.each([undefined, "", "vscode-insiders", "cursor"])("encodes callback URLs for scheme %s", (scheme) => {
