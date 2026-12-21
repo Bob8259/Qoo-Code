@@ -439,11 +439,9 @@ describe("getSystemInfoSection", () => {
 		expect(result).toContain("New terminals will be created")
 	})
 
-	it("states the file-tree fact once and omits list_files guidance here", () => {
+	it("does not claim the workspace tree is automatically included", () => {
 		const result = getSystemInfoSection(cwd, policyFor(["read"]))
-		expect(result).toContain(
-			"a recursive list of all filepaths in the current workspace directory will be included in environment_details",
-		)
+		expect(result).not.toContain("a recursive list of all filepaths")
 		// the list_files *guidance* belongs in CAPABILITIES, not SYSTEM INFORMATION
 		expect(result).not.toContain("you can use the list_files tool")
 	})

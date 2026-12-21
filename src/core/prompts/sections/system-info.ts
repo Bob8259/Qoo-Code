@@ -31,9 +31,8 @@ function getOsInfo(): string {
 /**
  * Builds the SYSTEM INFORMATION section of the system prompt.
  *
- * The workspace-directory / file-tree facts are stated once here; the
- * file-tree fact is cwd-independent. The terminal-cd sentence is gated on
- * `execute_command`, since those semantics do not exist without it.
+ * The terminal-cd sentence is gated on `execute_command`, since those
+ * semantics do not exist without it.
  *
  * @param cwd Current working directory used in the prompt text.
  * @param policy The request's effective tool policy.
@@ -63,7 +62,7 @@ Default Shell: ${shell}${shellDialectLine}
 Home Directory: ${os.homedir().toPosix()}
 Current Workspace Directory: ${cwd.toPosix()}
 
-The Current Workspace Directory is the active VS Code project directory, and is therefore the default directory for all tool operations.${executeCommandSentence} When the user initially gives you a task, a recursive list of all filepaths in the current workspace directory will be included in environment_details. This provides an overview of the project's file structure, offering key insights into the project from directory/file names (how developers conceptualize and organize their code) and file extensions (the language used). This can also guide decision-making on which files to explore further.`
+The Current Workspace Directory is the active VS Code project directory, and is therefore the default directory for all tool operations.${executeCommandSentence}`
 
 	return details
 }

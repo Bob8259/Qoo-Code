@@ -10,7 +10,6 @@ import {
 
 import { Mode, modes, defaultModeSlug, getModeBySlug, getModeSelection } from "../../shared/modes"
 import { DiffStrategy } from "../../shared/tools"
-import { formatLanguage } from "../../shared/language"
 import { isEmpty } from "../../utils/object"
 
 import { McpHub } from "../../services/mcp/McpHub"
@@ -117,7 +116,7 @@ ${getSystemInfoSection(cwd, policy)}
 ${getObjectiveSection(policy)}
 
 ${await addCustomInstructions(baseInstructions, globalCustomInstructions || "", cwd, mode, {
-	language: language ?? formatLanguage(vscode.env.language),
+	language,
 	rooIgnoreInstructions,
 	settings,
 	failures,

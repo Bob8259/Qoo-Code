@@ -269,7 +269,7 @@ describe("SYSTEM_PROMPT", () => {
 		expect(prompt).toMatchFileSnapshot("./__snapshots__/system-prompt/with-undefined-mcp-hub.snap")
 	})
 
-	it("should include vscode language in custom instructions", async () => {
+	it("does not infer prompt language from VS Code", async () => {
 		// Mock vscode.env.language
 		const vscode = vi.mocked(await import("vscode")) as any
 		vscode.env = { language: "es" }
@@ -314,8 +314,7 @@ describe("SYSTEM_PROMPT", () => {
 			undefined, // rooIgnoreInstructions
 		)
 
-		expect(prompt).toContain("Language Preference:")
-		expect(prompt).toContain('You should always speak and think in the "es" language')
+		expect(prompt).not.toContain("Language Preference:")
 
 		// Reset mock
 		vscode.env = { language: "en" }
@@ -491,8 +490,7 @@ describe("SYSTEM_PROMPT", () => {
 			settings, // settings
 		)
 
-		// update_todo_list is still referenced by mode instructions, but tool catalogs are not embedded.
-		expect(prompt).toContain("update_todo_list")
+		// Tool catalogs are not embedded in the system prompt.
 		expect(prompt).not.toContain("## update_todo_list")
 	})
 
@@ -519,8 +517,7 @@ describe("SYSTEM_PROMPT", () => {
 			settings, // settings
 		)
 
-		// update_todo_list is still referenced by mode instructions, but tool catalogs are not embedded.
-		expect(prompt).toContain("update_todo_list")
+		// Tool catalogs are not embedded in the system prompt.
 		expect(prompt).not.toContain("## update_todo_list")
 	})
 

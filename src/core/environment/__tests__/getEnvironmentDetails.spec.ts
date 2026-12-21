@@ -11,12 +11,10 @@ import { getApiMetrics } from "../../../shared/getApiMetrics"
 import { listFiles } from "../../../services/glob/list-files"
 import { TerminalRegistry } from "../../../integrations/terminal/TerminalRegistry"
 import { Terminal } from "../../../integrations/terminal/Terminal"
-import { arePathsEqual } from "../../../utils/path"
 import { FileContextTracker } from "../../context-tracking/FileContextTracker"
 import { ApiHandler } from "../../../api/index"
 import { ClineProvider } from "../../webview/ClineProvider"
 import { RooIgnoreController } from "../../ignore/RooIgnoreController"
-import { formatResponse } from "../../prompts/responses"
 import { getGitStatus } from "../../../utils/git"
 import { Task } from "../../task/Task"
 
@@ -47,9 +45,7 @@ vi.mock("../../../shared/getApiMetrics")
 vi.mock("../../../services/glob/list-files")
 vi.mock("../../../integrations/terminal/TerminalRegistry")
 vi.mock("../../../integrations/terminal/Terminal")
-vi.mock("../../../utils/path")
 vi.mock("../../../utils/git")
-vi.mock("../../prompts/responses")
 vi.mock("../../tools/validateToolUse")
 
 describe("getEnvironmentDetails", () => {
@@ -129,8 +125,6 @@ describe("getEnvironmentDetails", () => {
 		})
 		;(isToolAllowedForMode as Mock).mockReturnValue(true)
 		;(listFiles as Mock).mockResolvedValue([["file1.ts", "file2.ts"], false])
-		;(formatResponse.formatFilesList as Mock).mockReturnValue("file1.ts\nfile2.ts")
-		;(arePathsEqual as Mock).mockReturnValue(false)
 		;(Terminal.compressTerminalOutput as Mock).mockImplementation((output: string) => {
 			return output
 		})
@@ -168,46 +162,11 @@ describe("getEnvironmentDetails", () => {
 		expect(getApiMetrics).toHaveBeenCalledWith(mockCline.clineMessages)
 	})
 
-	it("should include file details when includeFileDetails is true", async () => {
-		const result = await getEnvironmentDetails(mockCline as Task, true)
-		expect(result).toContain("# Current Workspace Directory")
-		expect(result).toContain("Files")
-
-		expect(listFiles).toHaveBeenCalledWith(mockCwd, true, 50)
-
-		expect(formatResponse.formatFilesList).toHaveBeenCalledWith(
-			mockCwd,
-			["file1.ts", "file2.ts"],
-			false,
-			mockCline.rooIgnoreController,
-			false,
-		)
-	})
-
-	it("should not include file details when includeFileDetails is false", async () => {
-		await getEnvironmentDetails(mockCline as Task, false)
+	it.each([true, false])("omits visible files and workspace listings when includeFileDetails is %s", async (includeFileDetails) => {
+		const result = await getEnvironmentDetails(mockCline as Task, includeFileDetails)
+		expect(result).not.toContain("# VSCode Visible Files")
+		expect(result).not.toContain("# Current Workspace Directory")
 		expect(listFiles).not.toHaveBeenCalled()
-		expect(formatResponse.formatFilesList).not.toHaveBeenCalled()
-	})
-
-	it("should handle desktop directory specially", async () => {
-		;(arePathsEqual as Mock).mockReturnValue(true)
-		const result = await getEnvironmentDetails(mockCline as Task, true)
-		expect(result).toContain("Desktop files not shown automatically")
-		expect(listFiles).not.toHaveBeenCalled()
-	})
-
-	it("should skip file listing when maxWorkspaceFiles is 0", async () => {
-		mockProvider.getState.mockResolvedValue({
-			...mockState,
-			maxWorkspaceFiles: 0,
-		})
-
-		const result = await getEnvironmentDetails(mockCline as Task, true)
-
-		expect(listFiles).not.toHaveBeenCalled()
-		expect(result).toContain("Workspace files context disabled")
-		expect(formatResponse.formatFilesList).not.toHaveBeenCalled()
 	})
 
 	it("should include recently modified files if any", async () => {
@@ -448,24 +407,6 @@ describe("getEnvironmentDetails", () => {
 		await getEnvironmentDetails(mockCline as Task)
 
 		expect(getGitStatus).toHaveBeenCalledWith(mockCwd, 5)
-	})
-
-	// Regression test for https://github.com/Zoo-Code-Org/Zoo-Code/issues/1024
-	// When ripgrep cannot be found (e.g. @vscode/ripgrep >=1.18 platform layout on
-	// Windows), listFiles throws "Could not find ripgrep binary". getEnvironmentDetails
-	// must not propagate this — the task should proceed to the API call, not hang at 0%.
-	it("should degrade gracefully when listFiles rejects with an Error", async () => {
-		;(listFiles as Mock).mockRejectedValue(new Error("Could not find ripgrep binary"))
-
-		const result = await getEnvironmentDetails(mockCline as Task, true)
-		expect(result).toContain("File listing unavailable: Could not find ripgrep binary")
-	})
-
-	it("should degrade gracefully when listFiles rejects with a non-Error value", async () => {
-		;(listFiles as Mock).mockRejectedValue("unexpected string rejection")
-
-		const result = await getEnvironmentDetails(mockCline as Task, true)
-		expect(result).toContain("File listing unavailable: unexpected string rejection")
 	})
 
 	// Regression for issue #1623.

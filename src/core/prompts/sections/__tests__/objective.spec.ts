@@ -27,7 +27,7 @@ describe("getObjectiveSection", () => {
 		const objective = getObjectiveSection(policyFor(["read_file"]))
 
 		expect(objective).toContain("Before calling a tool, do some analysis")
-		expect(objective).toContain("analyze the file structure provided in environment_details")
+		expect(objective).not.toContain("analyze the file structure provided in environment_details")
 		expect(objective).toContain("think about which of the provided tools is the most relevant")
 	})
 

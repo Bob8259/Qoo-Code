@@ -129,14 +129,12 @@ describe("getSystemInfoSection", () => {
 		)
 	})
 
-	it("joins the workspace sentence directly to the next sentence when execute_command is absent", () => {
+	it("ends with the workspace sentence when execute_command is absent", () => {
 		mockOsName.mockReturnValue("Ubuntu 22.04")
 
 		const result = getSystemInfoSection(mockCwd, policyFor(false))
 
-		// The false branch must stay empty: any injected filler (e.g. a mutated
-		// sentinel string) breaks this exact join.
-		expect(result).toContain("default directory for all tool operations. When the user initially gives you a task")
+		expect(result.endsWith("default directory for all tool operations.")).toBe(true)
 	})
 
 	describe("shell syntax", () => {

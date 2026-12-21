@@ -15,6 +15,8 @@ Qoo Code aims to keep prompts and context clear and focused. It gives users cont
 ### Key Enhancements
 
 - **Structured context condensation:** The default condensation prompt asks for a structured Markdown summary of the task, constraints, progress, decisions, and next steps. Its design is adapted from [OpenCode](https://github.com/anomalyco/opencode). You can enter `/condense` in chat to request condensation of the current conversation.
+- **Focused prompts:** Environment details omit visible editor files and automatic workspace file listings. Open tabs and other enabled context remain available. The agent can list files when needed.
+- **Language and modes:** Prompts do not impose a default response language. An explicitly saved language preference still applies. Built-in modes use concise instructions, and you can customize them.
 - **Queued messages and steering:** Queue messages while a task runs, or steer the task with a queued message. Queued feedback can also be delivered at completion instead of accepting the completion result.
 - **OS notifications:** The extension can send system notifications when a task completes or asks a follow-up question, subject to the operating system and notification availability.
 - **Previous user-message navigation:** Navigate to earlier user messages in the current task from the chat view.

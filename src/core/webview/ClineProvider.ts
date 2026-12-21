@@ -3728,7 +3728,7 @@ export class ClineProvider
 			terminalProfile: stateValues.terminalProfile,
 			execaShellPath: stateValues.execaShellPath ?? "",
 			mode: stateValues.mode ?? defaultModeSlug,
-			language: stateValues.language ?? formatLanguage(vscode.env.language),
+			language: stateValues.language,
 			mcpEnabled: stateValues.mcpEnabled ?? true,
 			...resolveMcpDynamicLoadSettings(stateValues),
 			mcpServers: this.mcpHub?.getAllServers() ?? [],
