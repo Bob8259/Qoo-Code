@@ -448,7 +448,8 @@
 	},
 	"queuedMessages": {
 		"title": "Mensajes en cola",
-		"clickToEdit": "Haz clic para editar el mensaje"
+		"clickToEdit": "Haz clic para editar el mensaje",
+		"steer": "Dirigir la tarea con este mensaje"
 	},
 	"slashCommand": {
 		"wantsToRun": "Zoo quiere ejecutar un comando slash",

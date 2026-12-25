@@ -28,6 +28,7 @@ import { setAbortLatch } from "../../../test-utils/run-state"
 import { ToolRouter } from "../../../services/tools/ToolRouter"
 import { summarizeConversation } from "../../condense"
 import type { ApiMessage } from "../../task-persistence/apiMessages"
+import type { SteeringHandoff } from "../../message-queue/SteeringHandoffStore"
 import { computeHistoryDelta, mergeHistoryDelta } from "../../task-persistence/taskStoreConcurrency"
 
 const limits = (initialK: number) => ({ initialK, searchTurns: DEFAULT_MCP_DYNAMIC_LOAD_SEARCH_TURNS })
@@ -3278,6 +3279,65 @@ describe("Task persistence", () => {
 			expect(askSpy).not.toHaveBeenCalled()
 			expect(mockSaveTaskMessages).not.toHaveBeenCalled()
 			expect(mockProvider.updateTaskHistory).not.toHaveBeenCalled()
+		})
+
+		it("renders the steering message as user feedback before resuming the task loop", async () => {
+			mockReadTaskMessages.mockResolvedValue([{ ts: 1, type: "say", say: "text", text: "Original task" }])
+			mockReadApiMessages.mockResolvedValue([
+				{ role: "user", content: [{ type: "text", text: "Original task" }] },
+			])
+
+			const task = new Task({
+				provider: mockProvider,
+				apiConfiguration: mockApiConfig,
+				historyItem: {
+					id: "steer-task",
+					number: 1,
+					ts: 1,
+					task: "Original task",
+					status: "completed",
+					tokensIn: 10,
+					tokensOut: 5,
+					totalCost: 0.001,
+				},
+				startTask: false,
+			})
+			const steeringMessage = {
+				id: "queued-1",
+				timestamp: 1,
+				text: "Original steering text",
+				images: ["data:image/png;base64,AA=="],
+			}
+			const handoff: SteeringHandoff = {
+				taskId: task.taskId,
+				sourceTaskInstanceId: "source-instance",
+				replacementTaskInstanceId: task.instanceId,
+				operationId: "steer-op",
+				queueSnapshot: [steeringMessage],
+				selectedMessage: steeringMessage,
+				editedText: "Edited steering text",
+				segments: [{ text: "Edited steering text", source: "user" }],
+				phase: "replacement-installed",
+			}
+			mockProvider.getSteeringHandoff = vi.fn().mockResolvedValue(handoff)
+			mockProvider.settleSteeringHandoff = vi.fn().mockResolvedValue(true)
+			const initiate = vi
+				.spyOn(getTaskPersistenceAccess(task), "initiateTaskLoop")
+				.mockResolvedValue(undefined)
+
+			await getTaskPersistenceAccess(task).resumeTaskFromHistory()
+
+			expect(task.clineMessages).toContainEqual(
+				expect.objectContaining({
+					type: "say",
+					say: "user_feedback",
+					text: "Edited steering text",
+					images: steeringMessage.images,
+				}),
+			)
+			expect(initiate).toHaveBeenCalledTimes(1)
+			expect(JSON.stringify(initiate.mock.calls[0][0])).toContain("Edited steering text")
+			expect(mockProvider.settleSteeringHandoff).toHaveBeenCalledWith(task.taskId, "steer-op")
 		})
 	})
 

@@ -69,7 +69,9 @@ export class ApplyDiffTool extends BaseTool<"apply_diff"> {
 					)
 					return
 				}
-				if (params.old_string === params.new_string) {
+				if (
+					params.old_string.replace(/\r\n/g, "\n") === params.new_string.replace(/\r\n/g, "\n")
+				) {
 					task.recordToolError("apply_diff")
 					pushToolResult(formatResponse.toolError("old_string and new_string must be different."))
 					return
@@ -124,15 +126,18 @@ export class ApplyDiffTool extends BaseTool<"apply_diff"> {
 					parseInt(diffContent.match(/:start_line:(\d+)/)?.[1] ?? ""),
 				)) ?? { success: false, error: "No diff strategy available" }
 			} else if (typeof params.old_string === "string" && typeof params.new_string === "string") {
-				const pieces = originalContent.split(params.old_string)
 				const lineEnding = originalContent.includes("\r\n") ? "\r\n" : "\n"
-				const replacement = params.new_string.replace(/\r\n|\n/g, lineEnding)
+				const contentLF = originalContent.replace(/\r\n/g, "\n")
+				const oldStringLF = params.old_string.replace(/\r\n/g, "\n")
+				const newStringLF = params.new_string.replace(/\r\n/g, "\n")
+				const pieces = contentLF.split(oldStringLF)
 				let count = 0
-				let position = originalContent.indexOf(params.old_string)
+				let position = contentLF.indexOf(oldStringLF)
 				while (position !== -1) {
 					count++
-					position = originalContent.indexOf(params.old_string, position + 1)
+					position = contentLF.indexOf(oldStringLF, position + 1)
 				}
+				const content = pieces.join(newStringLF)
 				diffResult =
 					count === 0
 						? { success: false, error: "No exact match found for old_string." }
@@ -141,7 +146,10 @@ export class ApplyDiffTool extends BaseTool<"apply_diff"> {
 									success: false,
 									error: `Found ${count} matches. Provide more context or set replace_all to true.`,
 								}
-							: { success: true, content: pieces.join(replacement) }
+							: {
+									success: true,
+									content: lineEnding === "\n" ? content : content.replace(/\n/g, "\r\n"),
+								}
 			} else {
 				return
 			}

@@ -443,7 +443,8 @@
 	},
 	"queuedMessages": {
 		"title": "Warteschlange Nachrichten",
-		"clickToEdit": "Klicken zum Bearbeiten der Nachricht"
+		"clickToEdit": "Klicken zum Bearbeiten der Nachricht",
+		"steer": "Aufgabe mit dieser Nachricht steuern"
 	},
 	"slashCommand": {
 		"wantsToRun": "Zoo möchte einen Slash-Befehl ausführen",

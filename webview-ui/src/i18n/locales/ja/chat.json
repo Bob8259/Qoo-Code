@@ -438,7 +438,8 @@
 	},
 	"queuedMessages": {
 		"title": "キューメッセージ",
-		"clickToEdit": "クリックしてメッセージを編集"
+		"clickToEdit": "クリックしてメッセージを編集",
+		"steer": "このメッセージでタスクを誘導"
 	},
 	"slashCommand": {
 		"wantsToRun": "Zooはスラッシュコマンドを実行したい",

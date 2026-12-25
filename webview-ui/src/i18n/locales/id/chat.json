@@ -444,7 +444,8 @@
 	},
 	"queuedMessages": {
 		"title": "Pesan Antrian",
-		"clickToEdit": "Klik untuk mengedit pesan"
+		"clickToEdit": "Klik untuk mengedit pesan",
+		"steer": "Arahkan tugas dengan pesan ini"
 	},
 	"slashCommand": {
 		"wantsToRun": "Zoo ingin menjalankan perintah slash",

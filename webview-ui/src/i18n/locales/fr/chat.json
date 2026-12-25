@@ -448,7 +448,8 @@
 	},
 	"queuedMessages": {
 		"title": "Messages en file d'attente",
-		"clickToEdit": "Cliquez pour modifier le message"
+		"clickToEdit": "Cliquez pour modifier le message",
+		"steer": "Orienter la tâche avec ce message"
 	},
 	"slashCommand": {
 		"wantsToRun": "Zoo veut exécuter une commande slash",

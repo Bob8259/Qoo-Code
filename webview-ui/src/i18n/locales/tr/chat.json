@@ -444,7 +444,8 @@
 	},
 	"queuedMessages": {
 		"title": "Sıradaki Mesajlar",
-		"clickToEdit": "Mesajı düzenlemek için tıkla"
+		"clickToEdit": "Mesajı düzenlemek için tıkla",
+		"steer": "Bu mesajla görevi yönlendir"
 	},
 	"slashCommand": {
 		"wantsToRun": "Zoo bir slash komutu çalıştırmak istiyor",

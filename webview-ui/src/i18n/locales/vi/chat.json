@@ -439,7 +439,8 @@
 	},
 	"queuedMessages": {
 		"title": "Tin nhắn trong hàng đợi",
-		"clickToEdit": "Nhấp để chỉnh sửa tin nhắn"
+		"clickToEdit": "Nhấp để chỉnh sửa tin nhắn",
+		"steer": "Điều hướng tác vụ bằng tin nhắn này"
 	},
 	"slashCommand": {
 		"wantsToRun": "Zoo muốn chạy lệnh slash",

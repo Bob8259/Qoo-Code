@@ -453,7 +453,8 @@
 	},
 	"queuedMessages": {
 		"title": "Wiadomości w kolejce",
-		"clickToEdit": "Kliknij, aby edytować wiadomość"
+		"clickToEdit": "Kliknij, aby edytować wiadomość",
+		"steer": "Pokieruj zadaniem tym komunikatem"
 	},
 	"slashCommand": {
 		"wantsToRun": "Zoo chce uruchomić komendę slash",

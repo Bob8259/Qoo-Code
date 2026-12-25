@@ -419,7 +419,8 @@
 	},
 	"queuedMessages": {
 		"title": "Queued Messages",
-		"clickToEdit": "Click to edit message"
+		"clickToEdit": "Click to edit message",
+		"steer": "Steer task with this message"
 	},
 	"contextMenu": {
 		"noResults": "No results",

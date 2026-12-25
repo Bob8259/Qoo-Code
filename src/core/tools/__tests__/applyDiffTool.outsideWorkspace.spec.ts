@@ -160,6 +160,25 @@ describe("ApplyDiffTool isOutsideWorkspace", () => {
 		{ content: "old\r\nend\r\n", old: "old", replacement: "$&", expected: "$&\r\nend\r\n" },
 		{ content: "<<<<<<<" + " SEARCH\n", old: "<<<<<<<" + " SEARCH", replacement: "done", expected: "done\n" },
 		{ content: "a.* a.*\n", old: "a.*", replacement: "", expected: " \n", replaceAll: true },
+		{
+			content: "first\r\nsecond\r\nthird\r\n",
+			old: "first\nsecond",
+			replacement: "updated\nsecond",
+			expected: "updated\r\nsecond\r\nthird\r\n",
+		},
+		{
+			content: "first\nsecond\nthird\n",
+			old: "first\r\nsecond",
+			replacement: "updated\r\nsecond",
+			expected: "updated\nsecond\nthird\n",
+		},
+		{
+			content: "old\r\nold\r\n",
+			old: "old",
+			replacement: "new",
+			expected: "new\r\nnew\r\n",
+			replaceAll: true,
+		},
 	])(
 		"applies literal replacement and preserves file content",
 		async ({ content, old, replacement, expected, replaceAll }) => {
@@ -187,6 +206,7 @@ describe("ApplyDiffTool isOutsideWorkspace", () => {
 		{ old: "missing", replacement: "new", content: "old" },
 		{ old: "", replacement: "new", content: "old" },
 		{ old: "old", replacement: "old", content: "old" },
+		{ old: "first\nsecond", replacement: "first\r\nsecond", content: "first\r\nsecond" },
 	])("rejects invalid or ambiguous literal replacements", async ({ old, replacement, content }) => {
 		vi.mocked(fs.readFile).mockResolvedValue(content)
 		const task = createTask()

@@ -443,7 +443,8 @@
 	},
 	"queuedMessages": {
 		"title": "Berichten in wachtrij",
-		"clickToEdit": "Klik om bericht te bewerken"
+		"clickToEdit": "Klik om bericht te bewerken",
+		"steer": "Taak bijsturen met dit bericht"
 	},
 	"slashCommand": {
 		"wantsToRun": "Zoo wil een slash commando uitvoeren",

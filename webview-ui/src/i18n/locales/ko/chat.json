@@ -438,7 +438,8 @@
 	},
 	"queuedMessages": {
 		"title": "대기열 메시지",
-		"clickToEdit": "클릭하여 메시지 편집"
+		"clickToEdit": "클릭하여 메시지 편집",
+		"steer": "이 메시지로 작업 방향 전환"
 	},
 	"slashCommand": {
 		"wantsToRun": "Zoo가 슬래시 명령어를 실행하려고 합니다",

@@ -3334,6 +3334,7 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 					const selectedText = steeringHandoff.editedText ?? steeringHandoff.selectedMessage.text
 					const selectedImages = steeringHandoff.selectedMessage.images
 					const selectedSegments = steeringHandoff.segments ?? steeringHandoff.selectedMessage.segments
+					await this.say("user_feedback", selectedText, selectedImages)
 					const content = await this.userInputContent(selectedText, selectedSegments)
 					const blocks: Anthropic.Messages.ContentBlockParam[] = [
 						...content,
