@@ -82,4 +82,22 @@ describe("QueuedMessages editing", () => {
 		const onUpdate = edit(message, steps)
 		expect(onUpdate).toHaveBeenCalledWith(message.id, text, segments)
 	})
+
+	it("does not offer steering for a queued /condense command", () => {
+		const onSteer = vi.fn()
+		const { rerender } = render(
+			<QueuedMessages queue={[queued("/condense")]} onRemove={vi.fn()} onUpdate={vi.fn()} onSteer={onSteer} />,
+		)
+		expect(screen.queryByTitle("chat:queuedMessages.steer")).not.toBeInTheDocument()
+
+		rerender(
+			<QueuedMessages
+				queue={[queued("normal message")]}
+				onRemove={vi.fn()}
+				onUpdate={vi.fn()}
+				onSteer={onSteer}
+			/>,
+		)
+		expect(screen.getByTitle("chat:queuedMessages.steer")).toBeInTheDocument()
+	})
 })

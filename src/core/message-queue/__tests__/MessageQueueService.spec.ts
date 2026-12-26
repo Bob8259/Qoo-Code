@@ -12,6 +12,19 @@ describe("MessageQueueService claims", () => {
 		expect(queue.messages).toEqual([first, second])
 	})
 
+	it("peeks the next unclaimed message without claiming it", () => {
+		const queue = new MessageQueueService()
+		const first = queue.addMessage("first")!
+		const second = queue.addMessage("second")!
+
+		expect(queue.peekNextMessage()).toEqual(first)
+		expect(queue.peekNextMessage()).toEqual(first)
+		expect(queue.claimNextMessage()).toEqual(first)
+		expect(queue.peekNextMessage()).toEqual(second)
+		expect(queue.claimNextMessage()).toEqual(second)
+		expect(queue.peekNextMessage()).toBeUndefined()
+	})
+
 	it("clears claim state when a message is removed or the queue is disposed", () => {
 		const queue = new MessageQueueService()
 		const message = queue.addMessage("feedback")!

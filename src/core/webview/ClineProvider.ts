@@ -96,6 +96,7 @@ import { Package } from "../../shared/package"
 import { findLast } from "../../shared/array"
 import { supportPrompt } from "../../shared/support-prompt"
 import { generatedSegments, joinSegments } from "../../shared/mentionSegments"
+import { isCondenseCommand } from "../../shared/condenseCommand"
 import { GlobalFileNames } from "../../shared/globalFileNames"
 import { Mode, defaultModeSlug, getModeBySlug } from "../../shared/modes"
 import { experimentDefault } from "../../shared/experiments"
@@ -1529,6 +1530,8 @@ export class ClineProvider
 			if (!task || task.taskId !== request.taskId || task.instanceId !== request.taskInstanceId) return "changed-instance"
 			const message = task.messageQueueService.messages.find((candidate) => candidate.id === request.queueMessageId)
 			if (!message) return "failure"
+			// A queued command is not user feedback; it must not be steered into the conversation.
+			if (isCondenseCommand(request.editedText ?? message.text)) return "failure"
 			const owner = request.operationId
 			const snapshot = task.messageQueueService.freeze(owner)
 			if (!snapshot) return "failure"

@@ -706,20 +706,33 @@ const ChatViewComponent: React.ForwardRefRenderFunction<ChatViewRef, ChatViewPro
 			if (isCondenseCommand(text)) {
 				const taskId = currentTaskIdRef.current
 				if (
-					taskId &&
-					!isCondensing &&
-					!sendingDisabled &&
-					!isProfileDisabled &&
-					manualCondenseRequestTaskIdRef.current !== taskId
+					!taskId ||
+					isCondensing ||
+					isProfileDisabled ||
+					manualCondenseRequestTaskIdRef.current === taskId
 				) {
-					manualCondenseRequestTaskIdRef.current = taskId
-					setIsCondensing(true)
-					startManualCondenseWait(taskId)
-					setInputValue("")
-					setSelectedImages([])
-					segmentsRef.current = null
-					vscode.postMessage({ type: "condenseTaskContextRequest", text: taskId })
+					return
 				}
+
+				// Queue the command when the task cannot condense now, so it runs
+				// in order at the next queue drain instead of being dropped.
+				if (
+					sendingDisabled ||
+					isStreaming ||
+					messageQueue.length > 0 ||
+					clineAskRef.current === "command_output"
+				) {
+					postDraft({ type: "queueMessage" }, text, images, segmentsFor(text))
+					return
+				}
+
+				manualCondenseRequestTaskIdRef.current = taskId
+				setIsCondensing(true)
+				startManualCondenseWait(taskId)
+				setInputValue("")
+				setSelectedImages([])
+				segmentsRef.current = null
+				vscode.postMessage({ type: "condenseTaskContextRequest", text: taskId })
 				return
 			}
 
@@ -736,11 +749,13 @@ const ChatViewComponent: React.ForwardRefRenderFunction<ChatViewRef, ChatViewPro
 				// Queue message if:
 				// - Task is busy (sendingDisabled)
 				// - API request in progress (isStreaming)
+				// - Context condensation is in progress (isCondensing)
 				// - Queue has items (preserve message order during drain)
 				// - Command is running (command_output) - user's message should be queued for AI, not sent to terminal
 				if (
 					sendingDisabled ||
 					isStreaming ||
+					isCondensing ||
 					messageQueue.length > 0 ||
 					clineAskRef.current === "command_output"
 				) {
@@ -1767,9 +1782,9 @@ const ChatViewComponent: React.ForwardRefRenderFunction<ChatViewRef, ChatViewPro
 				return
 			}
 
-			// Special case: during command_output, queue the message instead of
-			// triggering the primary button action (which would lose the message)
-			if (clineAskRef.current === "command_output" && hasInput) {
+			// Special case: during command_output or while condensing, queue the message
+			// instead of triggering the primary button action (which would lose the message)
+			if ((clineAskRef.current === "command_output" || isCondensing) && hasInput) {
 				const text = inputValue.trim()
 				postDraft({ type: "queueMessage" }, text, selectedImages)
 				return

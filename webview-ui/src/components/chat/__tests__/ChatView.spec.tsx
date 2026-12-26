@@ -2023,26 +2023,9 @@ describe("ChatView - Context Condensing Indicator Tests", () => {
 			expect(vscode.postMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: "queueMessage" }))
 		})
 
-		it.each(["no task exists", "sending is disabled"])("preserves the draft when %s", async (state) => {
+		it("preserves the draft when no task exists", async () => {
 			const { getByTestId } = renderChatView()
 			const input = getByTestId("chat-textarea").querySelector("input") as HTMLInputElement
-
-			if (state === "sending is disabled") {
-				mockPostMessage({
-					currentTaskId: "test-task-id",
-					clineMessages: [
-						{ type: "say", say: "task", ts: Date.now() - 1000, text: "Task in progress" },
-						{
-							type: "ask",
-							ask: "tool",
-							ts: Date.now(),
-							text: JSON.stringify({ tool: "readFile", path: "test.txt" }),
-							partial: true,
-						},
-					],
-				})
-				await waitFor(() => expect(input.getAttribute("data-sending-disabled")).toBe("true"))
-			}
 
 			fireEvent.change(input, { target: { value: "/condense" } })
 			fireEvent.keyDown(input, { key: "Enter", code: "Enter" })
@@ -2051,6 +2034,84 @@ describe("ChatView - Context Condensing Indicator Tests", () => {
 			expect(vscode.postMessage).not.toHaveBeenCalledWith(
 				expect.objectContaining({ type: "condenseTaskContextRequest" }),
 			)
+			expect(vscode.postMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: "queueMessage" }))
+		})
+
+		it("queues /condense while the task is busy and clears the draft", async () => {
+			const { getByTestId } = renderChatView()
+			mockPostMessage({
+				currentTaskId: "test-task-id",
+				clineMessages: [
+					{ type: "say", say: "task", ts: Date.now() - 1000, text: "Task in progress" },
+					{
+						type: "ask",
+						ask: "tool",
+						ts: Date.now(),
+						text: JSON.stringify({ tool: "readFile", path: "test.txt" }),
+						partial: true,
+					},
+				],
+			})
+			const input = getByTestId("chat-textarea").querySelector("input") as HTMLInputElement
+			await waitFor(() => expect(input.getAttribute("data-sending-disabled")).toBe("true"))
+			vscodePostMessageMock.cleanup()
+
+			fireEvent.change(input, { target: { value: "  /condense  " } })
+			fireEvent.keyDown(input, { key: "Enter", code: "Enter" })
+
+			await waitFor(() => {
+				expect(vscode.postMessage).toHaveBeenCalledWith(
+					expect.objectContaining({ type: "queueMessage", text: "/condense", images: [] }),
+				)
+			})
+			expect(input.value).toBe("")
+			expect(vscode.postMessage).not.toHaveBeenCalledWith(
+				expect.objectContaining({ type: "condenseTaskContextRequest" }),
+			)
+		})
+
+		it("queues /condense when messages are already queued", async () => {
+			const { getByTestId } = renderChatView()
+			mockPostMessage({
+				currentTaskId: "test-task-id",
+				clineMessages: [{ type: "say", say: "task", ts: Date.now() - 1000, text: "Task in progress" }],
+				messageQueue: [{ id: "queued-1", timestamp: 1, text: "queued text" }],
+			})
+			await waitFor(() => expect(screen.getByTestId("queued-messages")).toBeInTheDocument())
+			vscodePostMessageMock.cleanup()
+
+			const input = getByTestId("chat-textarea").querySelector("input") as HTMLInputElement
+			fireEvent.change(input, { target: { value: "/condense" } })
+			fireEvent.keyDown(input, { key: "Enter", code: "Enter" })
+
+			await waitFor(() => {
+				expect(vscode.postMessage).toHaveBeenCalledWith(
+					expect.objectContaining({ type: "queueMessage", text: "/condense" }),
+				)
+			})
+			expect(input.value).toBe("")
+			expect(vscode.postMessage).not.toHaveBeenCalledWith(
+				expect.objectContaining({ type: "condenseTaskContextRequest" }),
+			)
+		})
+
+		it("queues a new message while condensing is in progress", async () => {
+			const { getByTestId } = renderChatView()
+			await hydrateActiveTask()
+			await dispatchExtensionMessage({ type: "condenseTaskContextStarted", text: "test-task-id" })
+			vscodePostMessageMock.cleanup()
+
+			const input = getByTestId("chat-textarea").querySelector("input") as HTMLInputElement
+			fireEvent.change(input, { target: { value: "follow up" } })
+			fireEvent.keyDown(input, { key: "Enter", code: "Enter" })
+
+			await waitFor(() => {
+				expect(vscode.postMessage).toHaveBeenCalledWith(
+					expect.objectContaining({ type: "queueMessage", text: "follow up" }),
+				)
+			})
+			expect(input.value).toBe("")
+			expect(vscode.postMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: "askResponse" }))
 		})
 
 		it("does not duplicate a request before the completion response", async () => {

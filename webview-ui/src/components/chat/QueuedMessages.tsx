@@ -9,6 +9,7 @@ import { Button } from "@src/components/ui"
 import Thumbnails from "../common/Thumbnails"
 
 import { Mention } from "./Mention"
+import { isCondenseCommand } from "./chatCommands"
 
 interface QueuedMessagesProps {
 	queue: QueuedMessage[]
@@ -128,24 +129,28 @@ export const QueuedMessages = ({ queue, onRemove, onUpdate, onSteer }: QueuedMes
 										}}>
 										<span className="codicon codicon-trash" />
 									</Button>
-									<Button
-										variant="ghost"
-										size="icon"
-										className="shrink-0"
-										aria-label={t("chat:queuedMessages.steer")}
-										title={t("chat:queuedMessages.steer")}
-										onPointerDown={(e) => {
-											e.preventDefault()
-											e.stopPropagation()
-											const state = getEditState(message)
-											if (!inFlightSteerIds.current.has(message.id) && (state.value.trim() || message.images?.length)) {
-												inFlightSteerIds.current.add(message.id)
-													onSteer?.(message.id, state.value, state.segments)
-												setEditState(message, false, state.value, state.segments)
-											}
-										}}>
-										<span className="codicon codicon-debug-restart" />
-									</Button>
+									{!isCondenseCommand(editState.value) && (
+										<Button
+											variant="ghost"
+											size="icon"
+											className="shrink-0"
+											aria-label={t("chat:queuedMessages.steer")}
+											title={t("chat:queuedMessages.steer")}
+											onPointerDown={(e) => {
+												e.preventDefault()
+												e.stopPropagation()
+												if (
+													!inFlightSteerIds.current.has(message.id) &&
+													(editState.value.trim() || message.images?.length)
+												) {
+													inFlightSteerIds.current.add(message.id)
+													onSteer?.(message.id, editState.value, editState.segments)
+													setEditState(message, false, editState.value, editState.segments)
+												}
+											}}>
+											<span className="codicon codicon-debug-restart" />
+										</Button>
+									)}
 								</div>
 							</div>
 							{message.images && message.images.length > 0 && (

@@ -141,6 +141,7 @@ import {
 	checkpointDiff,
 } from "../checkpoints"
 import { joinSegments, normalizeSegments, trimSegments } from "../../shared/mentionSegments"
+import { isCondenseCommand } from "../../shared/condenseCommand"
 import { expandUserMentions, wrapUserMessage } from "../mentions/processUserContentMentions"
 import { getMessagesSinceLastSummary, summarizeConversation, getEffectiveApiHistory } from "../condense"
 import { MessageQueueService } from "../message-queue/MessageQueueService"
@@ -729,6 +730,7 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 	private readonly initialStatus?: "active" | "delegated" | "completed" | "interrupted"
 	private pendingAction?: PendingTaskAction
 	private steeringHandoff?: SteeringHandoff
+	private condenseInProgressCount = 0
 
 	// MessageManager for high-level message operations (lazy initialized)
 	private _messageManager?: MessageManager
@@ -1440,8 +1442,16 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 	 * flipping those would re-enable interactive prompt timers whenever a claim
 	 * is outstanding.
 	 */
+	private get isCondensingContext(): boolean {
+		return this.condenseInProgressCount > 0
+	}
+
 	private mayDrainQueuedMessageForAsk(): boolean {
-		return !this.blanketDeniedCommandThisTurn && this.messageQueueService.hasUnclaimed()
+		return (
+			!this.blanketDeniedCommandThisTurn &&
+			!this.isCondensingContext &&
+			this.messageQueueService.hasUnclaimed()
+		)
 	}
 
 	/**
@@ -2025,6 +2035,17 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 		// DCG-blocked commands): claiming one here skips checkAutoApproval, and
 		// the drain below would auto-approve what protection intentionally
 		// leaves pending for explicit user approval.
+		// A queued /condense command runs before this ask consumes the next queued
+		// message. It is a command, not feedback, so it must not answer the ask.
+		const queuedAskMayDrain =
+			partial !== true &&
+			type !== "command_output" &&
+			!isProtected &&
+			queueMayAnswerThisAsk &&
+			this.mayDrainQueuedMessageForAsk()
+		if (queuedAskMayDrain) {
+			await this.drainQueuedCondenseCommands()
+		}
 		const queuedMessage =
 			partial === true ||
 			type === "command_output" ||
@@ -2369,6 +2390,7 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 		// At most one drain-site policy re-check is in flight per ask; the
 		// pWaitFor predicate is synchronous, so its await runs out here.
 		let queuedCommandPolicyCheck: Promise<void> | undefined
+		let queuedCondenseCheck: Promise<void> | undefined
 		const verifyDrainedCommandMessage = async (
 			message: QueuedMessage,
 			resolution: QueuedAskResolution,
@@ -2438,8 +2460,25 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 						shouldDrainQueuedMessageForAsk &&
 						!isProtected &&
 						!queuedCommandPolicyCheck &&
+						!queuedCondenseCheck &&
 						this.mayDrainQueuedMessageForAsk()
 					) {
+						const nextQueued = this.messageQueueService.peekNextMessage()
+						if (nextQueued && isCondenseCommand(nextQueued.text)) {
+							const claimed = this.messageQueueService.claimNextMessage()
+							if (claimed) {
+								this.messageQueueService.removeMessage(claimed.id)
+								queuedCondenseCheck = this.runQueuedCondenseCommand()
+									.catch((error) => {
+										console.error("[Task#ask] queued condense command failed:", error)
+									})
+									.finally(() => {
+										queuedCondenseCheck = undefined
+									})
+							}
+							return false
+						}
+
 						const message = this.messageQueueService.claimNextMessage()
 						const resolution = message ? queuedResponseForAsk(type, text) : undefined
 						if (message && resolution) {
@@ -2477,6 +2516,9 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 			// uncancellable read instead of letting the throw below settle the ask.
 			if (queuedCommandPolicyCheck && !this.abort) {
 				await queuedCommandPolicyCheck
+			}
+			if (queuedCondenseCheck && !this.abort) {
+				await queuedCondenseCheck
 			}
 
 			/* v8 ignore next 3 -- abort-while-waiting path; covered by e2e standalone-resume test */
@@ -2749,9 +2791,11 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 
 	public async condenseContext(): Promise<void> {
 		const endApiWork = this.beginApiWork()
+		this.condenseInProgressCount++
 		try {
 			await this.condenseContextWithActiveApi()
 		} finally {
+			this.condenseInProgressCount--
 			endApiWork()
 		}
 	}
@@ -6706,7 +6750,59 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 		return this._messageManager
 	}
 
+	/**
+	 * Runs a queued /condense command with the same progress UI as a manual
+	 * condense request. It never answers a pending ask; the task keeps waiting
+	 * for the user or the next queued message.
+	 */
+	private async runQueuedCondenseCommand(): Promise<void> {
+		const provider = this.providerRef.deref()
+		try {
+			await provider?.postMessageToWebview({ type: "condenseTaskContextStarted", text: this.taskId })
+		} catch (error) {
+			console.error(`[Task#${this.taskId}] Failed to post condense start:`, error)
+		}
+		try {
+			await this.condenseContext()
+		} catch (error) {
+			console.error(`[Task#${this.taskId}] Queued condense command failed:`, error)
+			const reason = error instanceof Error ? error.message : String(error)
+			void vscode.window.showErrorMessage(t("common:errors.condense_failed_with_reason", { reason }))
+		} finally {
+			try {
+				await provider?.postMessageToWebview({ type: "condenseTaskContextResponse", text: this.taskId })
+			} catch (error) {
+				console.error(`[Task#${this.taskId}] Failed to post condense response:`, error)
+			}
+		}
+	}
+
+	/** Removes and runs leading queued /condense commands in queue order. */
+	private async drainQueuedCondenseCommands(): Promise<void> {
+		while (!this.abort && !this.abandoned) {
+			const next = this.messageQueueService.peekNextMessage()
+			if (!next || !isCondenseCommand(next.text)) {
+				return
+			}
+			const claimed = this.messageQueueService.claimNextMessage()
+			if (!claimed) {
+				return
+			}
+			this.messageQueueService.removeMessage(claimed.id)
+			await this.runQueuedCondenseCommand()
+		}
+	}
+
 	private submitQueuedMessage(queued: QueuedMessage): void {
+		if (this.isCondensingContext) {
+			this.messageQueueService.addMessage(queued.text, queued.images, queued.segments)
+			this.messageQueueService.completeDrain(queued.id)
+			return
+		}
+		if (isCondenseCommand(queued.text)) {
+			void this.runQueuedCondenseCommand().finally(() => this.messageQueueService.completeDrain(queued.id))
+			return
+		}
 		setTimeout(() => {
 			this.submitUserMessage(queued.text, queued.images, undefined, undefined, queued.segments)
 				.catch((err) => {

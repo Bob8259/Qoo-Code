@@ -5,6 +5,10 @@ type QueueTaskTestAccess = {
 	say: Task["say"]
 	saveClineMessages: () => Promise<boolean>
 	addToClineMessages: () => Promise<void>
+	condenseContextWithActiveApi: () => Promise<void>
+	activeApiWork: number
+	retiredApis: Set<unknown>
+	condenseInProgressCount: number
 	lastMessageTs?: number
 }
 
@@ -14,7 +18,10 @@ const getQueueTaskTestAccess = (task: Task) => task as unknown as QueueTaskTestA
 // it should be consumed and used to fulfill the ask.
 
 describe("Task.ask queued message drain", () => {
-	function createTask(provider?: { getState: () => Promise<Record<string, boolean>> }) {
+	function createTask(provider?: {
+		getState: () => Promise<Record<string, boolean>>
+		postMessageToWebview?: (message: unknown) => Promise<void>
+	}) {
 		// Distinct task and instance ids, so an abort assertion can name this task instead of
 		// accepting whatever the fixture left unset.
 		const task = Object.create(Task.prototype, {
@@ -27,6 +34,10 @@ describe("Task.ask queued message drain", () => {
 		;(task as any).askResponseText = undefined
 		;(task as any).askResponseImages = undefined
 		;(task as any).lastMessageTs = undefined
+		const access = getQueueTaskTestAccess(task)
+		access.activeApiWork = 0
+		access.retiredApis = new Set()
+		access.condenseInProgressCount = 0
 		return import("../../message-queue/MessageQueueService").then(({ MessageQueueService }) => {
 			;(task as any).messageQueueService = new MessageQueueService()
 			;(task as any).addToClineMessages = vi.fn(async () => {})
@@ -410,5 +421,111 @@ describe("Task.ask queued message drain", () => {
 		} finally {
 			vi.useRealTimers()
 		}
+	})
+
+	it.each(["/condense", "  /CONDENSE  "])(
+		"runs queued %j as condense before consuming the next queued message",
+		async (command) => {
+			const postMessageToWebview = vi.fn().mockResolvedValue(undefined)
+			const task = await createTask({ getState: async () => ({}), postMessageToWebview })
+			const condense = vi.spyOn(task, "condenseContext").mockResolvedValue(undefined)
+			const condenseId = task.messageQueueService.addMessage(command)!.id
+			task.messageQueueService.addMessage("Next message")
+
+			const result = await task.ask("completion_result", "Done", false)
+
+			expect(condense).toHaveBeenCalledTimes(1)
+			expect(result).toMatchObject({ response: "messageResponse", text: "Next message" })
+			expect(task.messageQueueService.messages.map((message) => message.id)).not.toContain(condenseId)
+			expect(postMessageToWebview).toHaveBeenCalledWith({
+				type: "condenseTaskContextStarted",
+				text: task.taskId,
+			})
+			expect(postMessageToWebview).toHaveBeenCalledWith({
+				type: "condenseTaskContextResponse",
+				text: task.taskId,
+			})
+		},
+	)
+
+	it("runs a queued /condense command and keeps the ask pending for the user", async () => {
+		const postMessageToWebview = vi.fn().mockResolvedValue(undefined)
+		const task = await createTask({ getState: async () => ({}), postMessageToWebview })
+		const condense = vi.spyOn(task, "condenseContext").mockResolvedValue(undefined)
+		task.messageQueueService.addMessage("/condense")
+
+		const ask = task.ask("completion_result", "Done", false)
+		const premature = await Promise.race([
+			ask,
+			new Promise<"pending">((resolve) => setTimeout(() => resolve("pending"), 250)),
+		])
+		expect(premature).toBe("pending")
+		expect(condense).toHaveBeenCalledTimes(1)
+		expect(task.messageQueueService.isEmpty()).toBe(true)
+
+		task.approveAsk()
+		expect(await ask).toMatchObject({ response: "yesButtonClicked", text: undefined })
+	})
+
+	it("runs a /condense queued while an ask is waiting without answering the ask", async () => {
+		const postMessageToWebview = vi.fn().mockResolvedValue(undefined)
+		const task = await createTask({ getState: async () => ({}), postMessageToWebview })
+		const condense = vi.spyOn(task, "condenseContext").mockResolvedValue(undefined)
+		const ask = task.ask("completion_result", "Done", false)
+		await new Promise((resolve) => setTimeout(resolve, 50))
+		task.messageQueueService.addMessage("/condense")
+
+		await vi.waitFor(() => expect(condense).toHaveBeenCalledTimes(1))
+		expect(task.messageQueueService.isEmpty()).toBe(true)
+		const premature = await Promise.race([
+			ask,
+			new Promise<"pending">((resolve) => setTimeout(() => resolve("pending"), 100)),
+		])
+		expect(premature).toBe("pending")
+
+		task.approveAsk()
+		expect(await ask).toMatchObject({ response: "yesButtonClicked" })
+	})
+
+	it("drains a queued /condense command as condense instead of a user message", async () => {
+		const postMessageToWebview = vi.fn().mockResolvedValue(undefined)
+		const task = await createTask({ getState: async () => ({}), postMessageToWebview })
+		const condense = vi.spyOn(task, "condenseContext").mockResolvedValue(undefined)
+		const submit = vi.spyOn(task, "submitUserMessage").mockResolvedValue(undefined)
+		task.messageQueueService.addMessage("/condense")
+
+		task.processQueuedMessages()
+		await vi.waitFor(() => expect(condense).toHaveBeenCalledTimes(1))
+
+		expect(submit).not.toHaveBeenCalled()
+		expect(task.messageQueueService.isEmpty()).toBe(true)
+	})
+
+	it("keeps a new message queued while a condense is in progress", async () => {
+		const postMessageToWebview = vi.fn().mockResolvedValue(undefined)
+		const task = await createTask({ getState: async () => ({}), postMessageToWebview })
+		let finishCondense!: () => void
+		const condensing = new Promise<void>((resolve) => {
+			finishCondense = resolve
+		})
+		getQueueTaskTestAccess(task).condenseContextWithActiveApi = () => condensing
+
+		const ask = task.ask("completion_result", "Done", false)
+		await new Promise((resolve) => setTimeout(resolve, 50))
+		const condensePromise = task.condenseContext()
+		task.messageQueueService.addMessage("hello during condense")
+
+		const premature = await Promise.race([
+			ask,
+			new Promise<"pending">((resolve) => setTimeout(() => resolve("pending"), 250)),
+		])
+		expect(premature).toBe("pending")
+		expect(task.messageQueueService.messages.map((message) => message.text)).toEqual([
+			"hello during condense",
+		])
+
+		finishCondense()
+		await condensePromise
+		expect(await ask).toMatchObject({ response: "messageResponse", text: "hello during condense" })
 	})
 })

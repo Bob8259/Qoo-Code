@@ -178,6 +178,13 @@ export class MessageQueueService extends EventEmitter<QueueEvents> {
 		return message
 	}
 
+	/** Returns the next unclaimed message without claiming or removing it. */
+	public peekNextMessage(): QueuedMessage | undefined {
+		if (this.freezeOwner) return undefined
+
+		return this._messages.find((candidate) => !this.claimedMessageIds.has(candidate.id))
+	}
+
 	/** Claims a specific queued message. The returned token must be presented by the owner when it commits. */
 	public claimMessage(id: string): number | undefined {
 		if (this.freezeOwner || this.claimedMessageIds.has(id)) return undefined
