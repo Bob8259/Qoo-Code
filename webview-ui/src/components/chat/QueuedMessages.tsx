@@ -59,7 +59,7 @@ export const QueuedMessages = ({ queue, onRemove, onUpdate, onSteer }: QueuedMes
 	return (
 		<div className="px-[15px] py-[10px] pr-[6px]" data-testid="queued-messages">
 			<div className="text-vscode-descriptionForeground text-md mb-2">{t("chat:queuedMessages.title")}</div>
-			<div className="flex flex-col gap-2 max-h-[300px] overflow-y-auto pr-2">
+			<div className="flex flex-col gap-2 max-h-[160px] overflow-y-auto pr-2">
 				{queue.map((message) => {
 					const editState = getEditState(message)
 
@@ -112,7 +112,7 @@ export const QueuedMessages = ({ queue, onRemove, onUpdate, onSteer }: QueuedMes
 													normalizeSegments(message.text, message.segments),
 												)
 											}
-											className="cursor-pointer hover:bg-vscode-list-hoverBackground px-1 py-0.5 -mx-1 -my-0.5 rounded transition-colors"
+											className="cursor-pointer hover:bg-vscode-list-hoverBackground px-1 py-0.5 -mx-1 -my-0.5 rounded transition-colors line-clamp-2"
 											title={t("chat:queuedMessages.clickToEdit")}>
 											<Mention text={message.text} withShadow />
 										</div>

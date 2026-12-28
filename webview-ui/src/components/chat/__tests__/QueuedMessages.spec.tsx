@@ -83,6 +83,18 @@ describe("QueuedMessages editing", () => {
 		expect(onUpdate).toHaveBeenCalledWith(message.id, text, segments)
 	})
 
+	it("clamps the queued message preview and opens the full text for editing", () => {
+		const longText = "line 1\nline 2\nline 3\nline 4"
+		render(<QueuedMessages queue={[queued(longText)]} onRemove={vi.fn()} onUpdate={vi.fn()} />)
+
+		const preview = screen.getByTitle("chat:queuedMessages.clickToEdit")
+		expect(preview).toHaveClass("line-clamp-2")
+		expect(screen.getByTestId("queued-messages").querySelector(".overflow-y-auto")).toHaveClass("max-h-[160px]")
+
+		fireEvent.click(preview)
+		expect(screen.getByRole("textbox")).toHaveValue(longText)
+	})
+
 	it("does not offer steering for a queued /condense command", () => {
 		const onSteer = vi.fn()
 		const { rerender } = render(
