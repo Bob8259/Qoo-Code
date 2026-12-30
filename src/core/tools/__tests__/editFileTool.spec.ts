@@ -378,6 +378,19 @@ describe("editFileTool", () => {
 			)
 		})
 
+		it("includes closest candidate diagnostics when no match is found", async () => {
+			const result = await executeEditFileTool(
+				{ old_string: "Line 1\nLine 2\nWrong" },
+				{ fileContent: "Line 1\r\nLine 2\r\nLine 3\r\n" },
+			)
+
+			expect(result).toContain("No match found")
+			expect(result).toContain("Closest candidate blocks")
+			expect(result).toContain("Lines 1-3")
+			expect(result).toContain("% similar")
+			expect(result).toContain("use write_to_file instead")
+		})
+
 		it("emits diff_error on the 2nd consecutive failure for the same file", async () => {
 			await executeEditFileTool({ old_string: "NonExistent" }, { fileContent: "Line 1\nLine 2\nLine 3" })
 			await executeEditFileTool({ old_string: "NonExistent" }, { fileContent: "Line 1\nLine 2\nLine 3" })

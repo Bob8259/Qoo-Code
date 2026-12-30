@@ -14,6 +14,7 @@ import { sanitizeUnifiedDiff, computeDiffStats } from "../diff/stats"
 import type { ToolUse } from "../../shared/tools"
 
 import { BaseTool, ToolCallbacks } from "./BaseTool"
+import { formatMatchLocation, replaceLiteralString } from "./stringReplacement"
 
 interface EditParams {
 	file_path: string
@@ -87,11 +88,9 @@ export class EditTool extends BaseTool<"edit"> {
 				return
 			}
 
-			let fileContent: string
+			let originalContent: string
 			try {
-				fileContent = await fs.readFile(absolutePath, "utf8")
-				// Normalize line endings to LF for consistent matching
-				fileContent = fileContent.replace(/\r\n/g, "\n")
+				originalContent = await fs.readFile(absolutePath, "utf8")
 			} catch {
 				task.consecutiveMistakeCount++
 				task.recordToolError("edit")
@@ -101,49 +100,39 @@ export class EditTool extends BaseTool<"edit"> {
 				return
 			}
 
-			// Normalize line endings in old_string/new_string to match file content
-			const normalizedOld = oldString.replace(/\r\n/g, "\n")
-			const normalizedNew = newString.replace(/\r\n/g, "\n")
+			const literalResult = replaceLiteralString(originalContent, oldString, newString, {
+				replaceAll: replaceAll === true,
+				filePath: relPath,
+			})
 
-			// Count occurrences of old_string in file content
-			const matchCount = fileContent.split(normalizedOld).length - 1
-
-			if (matchCount === 0) {
+			if (!literalResult.success) {
 				task.consecutiveMistakeCount++
-				task.recordToolError("edit", "no_match")
-				pushToolResult(
-					formatResponse.toolError(
-						`No match found for 'old_string' in ${relPath}. Make sure the text to find appears exactly in the file, including whitespace and indentation.`,
-					),
-				)
+
+				if (literalResult.reason === "no-match") {
+					task.recordToolError("edit", "no_match")
+					pushToolResult(formatResponse.toolError(literalResult.error))
+				} else if (literalResult.reason === "multiple-matches") {
+					task.recordToolError("edit")
+					pushToolResult(
+						formatResponse.toolError(
+							`Found ${literalResult.count} matches of 'old_string' in the file${formatMatchLocation(literalResult.matchLines, literalResult.count)}. Use 'replace_all: true' to replace all occurrences, or provide more context in 'old_string' to make it unique.`,
+						),
+					)
+				} else {
+					task.recordToolError("edit")
+					pushToolResult(
+						formatResponse.toolError(
+							"'old_string' and 'new_string' are identical after normalizing line endings. No changes needed.",
+						),
+					)
+				}
 				return
 			}
 
-			// Uniqueness check when replace_all is not enabled
-			if (!replaceAll && matchCount > 1) {
-				task.consecutiveMistakeCount++
-				task.recordToolError("edit")
-				pushToolResult(
-					formatResponse.toolError(
-						`Found ${matchCount} matches of 'old_string' in the file. Use 'replace_all: true' to replace all occurrences, or provide more context in 'old_string' to make it unique.`,
-					),
-				)
-				return
-			}
-
-			// Apply the replacement
-			let newContent: string
-			if (replaceAll) {
-				// Replace all occurrences
-				const searchPattern = new RegExp(escapeRegExp(normalizedOld), "g")
-				newContent = fileContent.replace(searchPattern, () => normalizedNew)
-			} else {
-				// Replace single occurrence (already verified uniqueness above)
-				newContent = fileContent.replace(normalizedOld, () => normalizedNew)
-			}
+			const newContent = literalResult.content
 
 			// Check if any changes were made
-			if (newContent === fileContent) {
+			if (newContent === originalContent) {
 				pushToolResult(`No changes needed for '${relPath}'`)
 				return
 			}
@@ -152,10 +141,10 @@ export class EditTool extends BaseTool<"edit"> {
 
 			// Initialize diff view
 			task.diffViewProvider.editType = "modify"
-			task.diffViewProvider.originalContent = fileContent
+			task.diffViewProvider.originalContent = originalContent
 
 			// Generate and validate diff
-			const diff = formatResponse.createPrettyPatch(relPath, fileContent, newContent)
+			const diff = formatResponse.createPrettyPatch(relPath, originalContent, newContent)
 			if (!diff) {
 				pushToolResult(`No changes needed for '${relPath}'`)
 				await task.diffViewProvider.reset()
@@ -259,15 +248,6 @@ export class EditTool extends BaseTool<"edit"> {
 
 		await task.ask("tool", JSON.stringify(sharedMessageProps), block.partial).catch(() => {})
 	}
-}
-
-/**
- * Escapes special regex characters in a string
- * @param input String to escape regex characters in
- * @returns Escaped string safe for regex pattern matching
- */
-function escapeRegExp(input: string): string {
-	return input.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 }
 
 export const editTool = new EditTool()

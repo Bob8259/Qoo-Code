@@ -5,7 +5,7 @@ export const apply_diff = {
 	function: {
 		name: "apply_diff",
 		description:
-			"Replace exact literal text in an existing file. Read the file first when you need its current contents. Copy the text without line-number prefixes and preserve whitespace. LF and CRLF line endings match each other, and the file keeps its original line endings.",
+			"Replace literal text in an existing file. Read the file first when you need its current contents. Copy the text without line-number prefixes. LF and CRLF line endings match each other, and trailing horizontal whitespace on lines is ignored when no exact match exists. The file keeps its original line endings. If old_string does not match, the error reports the closest candidate lines and formatting differences. Use a shorter unique anchor or write_to_file for large rewrites.",
 		parameters: {
 			type: "object",
 			properties: {

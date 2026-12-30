@@ -25,7 +25,7 @@ const edit = {
 				old_string: {
 					type: "string",
 					description:
-						"The exact text to find in the file. Must match exactly, including all whitespace, indentation, and line endings.",
+						"The text to find in the file. LF and CRLF line endings match each other, and trailing horizontal whitespace on lines is ignored when no exact match exists. Leading indentation must still match.",
 				},
 				new_string: {
 					type: "string",

@@ -200,6 +200,86 @@ describe("ApplyDiffTool isOutsideWorkspace", () => {
 		},
 	)
 
+	it("ignores trailing horizontal whitespace and preserves CRLF", async () => {
+		vi.mocked(fs.readFile).mockResolvedValue("first   \r\nsecond\t\r\n")
+		const task = createTask()
+		await applyDiffTool.execute(
+			{ file_path: INSIDE_PATH, old_string: "first\nsecond", new_string: "updated\nsecond" },
+			task,
+			{
+				askApproval,
+				handleError: vi.fn(),
+				pushToolResult: vi.fn(),
+				toolCallId: "test",
+			},
+		)
+
+		expect(task.diffViewProvider.update).toHaveBeenCalledWith("updated\r\nsecond\r\n", true, true)
+		expect(askApproval).toHaveBeenCalledOnce()
+	})
+
+	it("rejects ambiguous trailing-whitespace matches and honors replace_all", async () => {
+		vi.mocked(fs.readFile).mockResolvedValue("a  \nb\na\t\nb\n")
+		const pushToolResult = vi.fn()
+		await applyDiffTool.execute({ file_path: INSIDE_PATH, old_string: "a\nb", new_string: "x" }, createTask(), {
+			askApproval,
+			handleError: vi.fn(),
+			pushToolResult,
+			toolCallId: "test",
+		})
+
+		expect(askApproval).not.toHaveBeenCalled()
+		const rejectedOutput = String(pushToolResult.mock.calls[0][0])
+		expect(rejectedOutput).toContain("Found 2 matches")
+		expect(rejectedOutput).toContain("replace_all")
+
+		const task = createTask()
+		await applyDiffTool.execute(
+			{ file_path: INSIDE_PATH, old_string: "a\nb", new_string: "x", replace_all: true },
+			task,
+			{
+				askApproval,
+				handleError: vi.fn(),
+				pushToolResult: vi.fn(),
+				toolCallId: "test",
+			},
+		)
+
+		expect(task.diffViewProvider.update).toHaveBeenCalledWith("x\nx\n", true, true)
+	})
+
+	it("returns actionable diagnostics for a literal mismatch", async () => {
+		vi.mocked(fs.readFile).mockResolvedValue("const SECRET_VALUE = 1\r\nconst other = 2\r\nconst third = 3\r\n")
+		const pushToolResult = vi.fn()
+		const task = createTask()
+		await applyDiffTool.execute(
+			{
+				file_path: INSIDE_PATH,
+				old_string: "const SECRET_VALUE = 1\nconst other = 9\nconst third = 3",
+				new_string: "x",
+			},
+			task,
+			{
+				askApproval,
+				handleError: vi.fn(),
+				pushToolResult,
+				toolCallId: "test",
+			},
+		)
+
+		expect(askApproval).not.toHaveBeenCalled()
+		expect(task.didToolFailInCurrentTurn).toBe(true)
+		const output = String(pushToolResult.mock.calls[0][0])
+		expect(output).toContain("No match found for old_string")
+		expect(output).toContain("Line endings differ: file uses CRLF, old_string uses LF")
+		expect(output).toContain("Closest candidate blocks")
+		expect(output).toContain("Lines 1-3")
+		expect(output).toContain("% similar")
+		expect(output).toContain("Use read_file")
+		expect(output).toContain("use write_to_file instead")
+		expect(output).not.toContain("SECRET_VALUE")
+	})
+
 	it.each([
 		{ old: "old", replacement: "new", content: "old old" },
 		{ old: "aa", replacement: "x", content: "aaa" },

@@ -440,5 +440,36 @@ describe("searchReplaceTool", () => {
 			expect(mockCline.consecutiveMistakeCount).toBe(0)
 			expect(mockAskApproval).toHaveBeenCalled()
 		})
+
+		it("preserves CRLF line endings on write", async () => {
+			await executeSearchReplaceTool(
+				{ old_string: "Line 1\nLine 2", new_string: "Line 1\nModified" },
+				{ fileContent: "Line 1\r\nLine 2\r\nLine 3\r\n" },
+			)
+
+			expect(mockCline.consecutiveMistakeCount).toBe(0)
+			expect(mockCline.diffViewProvider.update).toHaveBeenCalledWith("Line 1\r\nModified\r\nLine 3\r\n", true)
+		})
+
+		it("ignores trailing horizontal whitespace and preserves LF", async () => {
+			await executeSearchReplaceTool(
+				{ old_string: "Line 1\nLine 2", new_string: "Line 1\nModified" },
+				{ fileContent: "Line 1  \nLine 2\t\nLine 3\n" },
+			)
+
+			expect(mockCline.consecutiveMistakeCount).toBe(0)
+			expect(mockCline.diffViewProvider.update).toHaveBeenCalledWith("Line 1\nModified\nLine 3\n", true)
+		})
+
+		it("returns closest candidate diagnostics when no match is found", async () => {
+			const result = await executeSearchReplaceTool(
+				{ old_string: "Line 1\n    Line 2", new_string: "x" },
+				{ fileContent: "Line 1\r\n\tLine 2\r\nLine 3\r\n" },
+			)
+
+			expect(result).toContain("No match found")
+			expect(result).toContain("Closest candidate blocks")
+			expect(result).toContain("indentation differs on line 2")
+		})
 	})
 })

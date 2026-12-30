@@ -14,6 +14,7 @@ import { sanitizeUnifiedDiff, computeDiffStats } from "../diff/stats"
 import type { ToolUse } from "../../shared/tools"
 
 import { BaseTool, ToolCallbacks } from "./BaseTool"
+import { formatMatchLocation, replaceLiteralString } from "./stringReplacement"
 
 interface SearchReplaceParams {
 	file_path: string
@@ -92,11 +93,9 @@ export class SearchReplaceTool extends BaseTool<"search_replace"> {
 				return
 			}
 
-			let fileContent: string
+			let originalContent: string
 			try {
-				fileContent = await fs.readFile(absolutePath, "utf8")
-				// Normalize line endings to LF for consistent matching
-				fileContent = fileContent.replace(/\r\n/g, "\n")
+				originalContent = await fs.readFile(absolutePath, "utf8")
 			} catch {
 				task.consecutiveMistakeCount++
 				task.recordToolError("search_replace")
@@ -106,40 +105,38 @@ export class SearchReplaceTool extends BaseTool<"search_replace"> {
 				return
 			}
 
-			// Normalize line endings in search/replace strings to match file content
-			const normalizedOldString = old_string.replace(/\r\n/g, "\n")
-			const normalizedNewString = new_string.replace(/\r\n/g, "\n")
+			const literalResult = replaceLiteralString(originalContent, old_string, new_string, {
+				filePath: relPath,
+			})
 
-			// Check for exact match (literal string, not regex)
-			const matchCount = fileContent.split(normalizedOldString).length - 1
-
-			if (matchCount === 0) {
+			if (!literalResult.success) {
 				task.consecutiveMistakeCount++
-				task.recordToolError("search_replace", "no_match")
-				pushToolResult(
-					formatResponse.toolError(
-						`No match found for the specified 'old_string'. Please ensure it matches the file contents exactly, including whitespace and indentation.`,
-					),
-				)
+
+				if (literalResult.reason === "no-match") {
+					task.recordToolError("search_replace", "no_match")
+					pushToolResult(formatResponse.toolError(literalResult.error))
+				} else if (literalResult.reason === "multiple-matches") {
+					task.recordToolError("search_replace", "multiple_matches")
+					pushToolResult(
+						formatResponse.toolError(
+							`Found ${literalResult.count} matches for the specified 'old_string'${formatMatchLocation(literalResult.matchLines, literalResult.count)}. This tool can only replace ONE occurrence at a time. Please provide more context (3-5 lines before and after) to uniquely identify the specific instance you want to change.`,
+						),
+					)
+				} else {
+					task.recordToolError("search_replace")
+					pushToolResult(
+						formatResponse.toolError(
+							"The 'old_string' and 'new_string' parameters must be different after normalizing line endings.",
+						),
+					)
+				}
 				return
 			}
 
-			if (matchCount > 1) {
-				task.consecutiveMistakeCount++
-				task.recordToolError("search_replace", "multiple_matches")
-				pushToolResult(
-					formatResponse.toolError(
-						`Found ${matchCount} matches for the specified 'old_string'. This tool can only replace ONE occurrence at a time. Please provide more context (3-5 lines before and after) to uniquely identify the specific instance you want to change.`,
-					),
-				)
-				return
-			}
-
-			// Apply the single replacement
-			const newContent = fileContent.replace(normalizedOldString, normalizedNewString)
+			const newContent = literalResult.content
 
 			// Check if any changes were made
-			if (newContent === fileContent) {
+			if (newContent === originalContent) {
 				pushToolResult(`No changes needed for '${relPath}'`)
 				return
 			}
@@ -148,10 +145,10 @@ export class SearchReplaceTool extends BaseTool<"search_replace"> {
 
 			// Initialize diff view
 			task.diffViewProvider.editType = "modify"
-			task.diffViewProvider.originalContent = fileContent
+			task.diffViewProvider.originalContent = originalContent
 
 			// Generate and validate diff
-			const diff = formatResponse.createPrettyPatch(relPath, fileContent, newContent)
+			const diff = formatResponse.createPrettyPatch(relPath, originalContent, newContent)
 			if (!diff) {
 				pushToolResult(`No changes needed for '${relPath}'`)
 				await task.diffViewProvider.reset()

@@ -4,7 +4,7 @@ const EDIT_FILE_DESCRIPTION = `Use this tool to replace text in an existing file
 
 This tool performs literal string replacement with support for multiple occurrences.
 
-To be resilient to minor formatting drift, the tool normalizes line endings (CRLF/LF) for matching and may fall back to deterministic matching strategies when an exact literal match fails (exact → whitespace-tolerant match → token-based match). The original file's line endings are preserved when writing.
+To be resilient to minor formatting drift, the tool normalizes line endings (CRLF/LF) for matching and may fall back to deterministic matching strategies when an exact literal match fails (exact → whitespace-tolerant match → token-based match). The original file's line endings are preserved when writing. When no match is found, the error reports the closest candidate lines and formatting differences.
 
 USAGE PATTERNS:
 

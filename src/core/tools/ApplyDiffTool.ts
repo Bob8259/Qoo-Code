@@ -16,6 +16,7 @@ import { computeDiffStats, sanitizeUnifiedDiff } from "../diff/stats"
 import type { DiffResult, ToolUse } from "../../shared/tools"
 
 import { BaseTool, ToolCallbacks } from "./BaseTool"
+import { replaceLiteralString } from "./stringReplacement"
 
 type ApplyDiffParams = import("../../shared/tools").NativeToolArgs["apply_diff"]
 
@@ -69,9 +70,7 @@ export class ApplyDiffTool extends BaseTool<"apply_diff"> {
 					)
 					return
 				}
-				if (
-					params.old_string.replace(/\r\n/g, "\n") === params.new_string.replace(/\r\n/g, "\n")
-				) {
+				if (params.old_string.replace(/\r\n/g, "\n") === params.new_string.replace(/\r\n/g, "\n")) {
 					task.recordToolError("apply_diff")
 					pushToolResult(formatResponse.toolError("old_string and new_string must be different."))
 					return
@@ -126,36 +125,20 @@ export class ApplyDiffTool extends BaseTool<"apply_diff"> {
 					parseInt(diffContent.match(/:start_line:(\d+)/)?.[1] ?? ""),
 				)) ?? { success: false, error: "No diff strategy available" }
 			} else if (typeof params.old_string === "string" && typeof params.new_string === "string") {
-				const lineEnding = originalContent.includes("\r\n") ? "\r\n" : "\n"
-				const contentLF = originalContent.replace(/\r\n/g, "\n")
-				const oldStringLF = params.old_string.replace(/\r\n/g, "\n")
-				const newStringLF = params.new_string.replace(/\r\n/g, "\n")
-				const pieces = contentLF.split(oldStringLF)
-				let count = 0
-				let position = contentLF.indexOf(oldStringLF)
-				while (position !== -1) {
-					count++
-					position = contentLF.indexOf(oldStringLF, position + 1)
-				}
-				const content = pieces.join(newStringLF)
-				diffResult =
-					count === 0
-						? { success: false, error: "No exact match found for old_string." }
-						: count > 1 && !params.replace_all
-							? {
-									success: false,
-									error: `Found ${count} matches. Provide more context or set replace_all to true.`,
-								}
-							: {
-									success: true,
-									content: lineEnding === "\n" ? content : content.replace(/\n/g, "\r\n"),
-								}
+				const literalResult = replaceLiteralString(originalContent, params.old_string, params.new_string, {
+					replaceAll: params.replace_all === true,
+					filePath: absolutePath,
+				})
+				diffResult = literalResult.success
+					? { success: true, content: literalResult.content }
+					: { success: false, error: literalResult.error }
 			} else {
 				return
 			}
 
 			if (!diffResult.success) {
 				task.consecutiveMistakeCount++
+				task.didToolFailInCurrentTurn = true
 				const currentCount = (task.consecutiveMistakeCountForApplyDiff.get(relPath) || 0) + 1
 				task.consecutiveMistakeCountForApplyDiff.set(relPath, currentCount)
 				let formattedError = ""

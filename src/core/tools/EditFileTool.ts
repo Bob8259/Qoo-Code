@@ -14,6 +14,7 @@ import { sanitizeUnifiedDiff, computeDiffStats } from "../diff/stats"
 import type { ToolUse } from "../../shared/tools"
 
 import { BaseTool, ToolCallbacks } from "./BaseTool"
+import { buildMismatchReport, detectDominantLineEnding, type LineEnding } from "./stringReplacement"
 
 interface EditFileParams {
 	file_path: string
@@ -21,8 +22,6 @@ interface EditFileParams {
 	new_string: string
 	expected_replacements?: number
 }
-
-type LineEnding = "\r\n" | "\n"
 
 /**
  * Count occurrences of a substring in a string.
@@ -65,10 +64,6 @@ function safeLiteralReplace(str: string, oldString: string, newString: string): 
 	// $$ becomes a single $ in the output, so we double-escape
 	const escapedNewString = newString.replaceAll("$", "$$$$")
 	return str.replaceAll(oldString, escapedNewString)
-}
-
-function detectLineEnding(content: string): LineEnding {
-	return content.includes("\r\n") ? "\r\n" : "\n"
 }
 
 function normalizeToLF(content: string): string {
@@ -232,7 +227,7 @@ export class EditFileTool extends BaseTool<"edit_file"> {
 			if (fileExists) {
 				try {
 					currentContent = await fs.readFile(absolutePath, "utf8")
-					originalEol = detectLineEnding(currentContent)
+					originalEol = detectDominantLineEnding(currentContent)
 					// Normalize line endings to LF for matching
 					currentContentLF = normalizeToLF(currentContent)
 				} catch (error) {
@@ -320,7 +315,8 @@ export class EditFileTool extends BaseTool<"edit_file"> {
 							if (!anyMatches) {
 								task.consecutiveMistakeCount++
 								task.didToolFailInCurrentTurn = true
-								const formattedError = `No match found in file: ${absolutePath}\n\n<error_details>\nThe provided old_string could not be found using exact, whitespace-tolerant, or token-based matching.\n\nRecovery suggestions:\n1. Use read_file to confirm the file's current contents\n2. Ensure old_string matches exactly (including whitespace/indentation and line endings)\n3. Provide more surrounding context in old_string to make the match unique\n4. If the file has changed since you constructed old_string, re-read and retry\n</error_details>`
+								const mismatchReport = buildMismatchReport(currentContent ?? "", old_string)
+								const formattedError = `No match found in file: ${absolutePath}\n\n<error_details>\nThe provided old_string could not be found using exact, whitespace-tolerant, or token-based matching.\n\n${mismatchReport.text}\n</error_details>`
 								await finalizePartialToolAskIfNeeded(relPath)
 								await recordFailureForPathAndMaybeEscalate(relPath, formattedError)
 								task.recordToolError("edit_file", formattedError)
