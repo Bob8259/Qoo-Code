@@ -67,6 +67,14 @@ export const OpenAICompatible = ({
 		setContextWindowText((text) => (parseInt(text) === savedContextWindow ? text : savedContextWindow.toString()))
 	}, [savedContextWindow])
 
+	const savedMaxTokens = apiConfiguration.openAiCustomModelInfo?.maxTokens ?? openAiModelInfoSaneDefaults.maxTokens
+	// The field may hold a partial value such as "-" while typing, only a number is saved
+	const [maxTokensText, setMaxTokensText] = useState(savedMaxTokens?.toString() ?? "")
+
+	useEffect(() => {
+		setMaxTokensText((text) => (parseInt(text) === savedMaxTokens ? text : (savedMaxTokens?.toString() ?? "")))
+	}, [savedMaxTokens])
+
 	const extraBodyResult = parseOpenAiExtraBody(apiConfiguration.openAiExtraBody)
 	const extraBodyError = formatOpenAiExtraBodyValidationError(extraBodyResult, t)
 
@@ -362,11 +370,7 @@ export const OpenAICompatible = ({
 
 				<div>
 					<VSCodeTextField
-						value={
-							apiConfiguration.openAiCustomModelInfo?.maxTokens?.toString() ||
-							openAiModelInfoSaneDefaults.maxTokens?.toString() ||
-							""
-						}
+						value={maxTokensText}
 						type="text"
 						style={{
 							borderColor: (() => {
@@ -376,17 +380,37 @@ export const OpenAICompatible = ({
 									return "var(--vscode-input-border)"
 								}
 
-								return value > 0 ? "var(--vscode-charts-green)" : "var(--vscode-errorForeground)"
+								return value > 0 || value === -1
+									? "var(--vscode-charts-green)"
+									: "var(--vscode-errorForeground)"
 							})(),
 						}}
-						onInput={handleInputChange("openAiCustomModelInfo", (e) => {
-							const value = parseInt((e.target as HTMLInputElement).value)
+						onInput={(e) => {
+							const value = (e.target as HTMLInputElement).value
+							setMaxTokensText(value)
 
-							return {
-								...(apiConfiguration.openAiCustomModelInfo || openAiModelInfoSaneDefaults),
-								maxTokens: isNaN(value) ? undefined : value,
+							if (value.trim() === "") {
+								if (apiConfiguration.openAiCustomModelInfo?.maxTokens !== undefined) {
+									setApiConfigurationField("openAiCustomModelInfo", {
+										...(apiConfiguration.openAiCustomModelInfo || openAiModelInfoSaneDefaults),
+										maxTokens: undefined,
+									})
+								}
+								return
 							}
-						})}
+
+							const parsed = parseInt(value)
+
+							if (isNaN(parsed)) {
+								return
+							}
+
+							setApiConfigurationField("openAiCustomModelInfo", {
+								...(apiConfiguration.openAiCustomModelInfo || openAiModelInfoSaneDefaults),
+								maxTokens: parsed,
+							})
+						}}
+						onBlur={() => setMaxTokensText(savedMaxTokens?.toString() ?? "")}
 						placeholder={t("settings:placeholders.numbers.maxTokens")}
 						className="w-full">
 						<label className="block font-medium mb-1">

@@ -698,3 +698,77 @@ describe("OpenAICompatible Component - context window field", () => {
 		expect(input.value).toBe("300000")
 	})
 })
+
+describe("OpenAICompatible Component - max output tokens field", () => {
+	const renderWithSavedMaxTokens = (maxTokens?: number) => {
+		const setField = vi.fn()
+		const Harness = () => {
+			const [config, setConfig] = React.useState<ProviderSettings>({
+				openAiCustomModelInfo: { contextWindow: 128_000, supportsPromptCache: false, maxTokens },
+			})
+			return (
+				<OpenAICompatible
+					apiConfiguration={config}
+					setApiConfigurationField={(field, value) => {
+						setField(field, value)
+						setConfig((prev) => ({ ...prev, [field]: value }))
+					}}
+					organizationAllowList={{ allowAll: true, providers: {} }}
+				/>
+			)
+		}
+		render(<Harness />)
+		const input = screen.getByPlaceholderText("settings:placeholders.numbers.maxTokens") as HTMLInputElement
+		return { setField, input }
+	}
+
+	it("accepts -1 as the documented value for a server-selected limit", () => {
+		const { setField, input } = renderWithSavedMaxTokens()
+
+		fireEvent.change(input, { target: { value: "-" } })
+		expect(input.value).toBe("-")
+
+		fireEvent.change(input, { target: { value: "-1" } })
+		expect(input.value).toBe("-1")
+		expect(setField).toHaveBeenLastCalledWith("openAiCustomModelInfo", expect.objectContaining({ maxTokens: -1 }))
+	})
+
+	it("clears the saved limit when the field is emptied, so the server can set it", () => {
+		const { setField, input } = renderWithSavedMaxTokens(4096)
+
+		fireEvent.change(input, { target: { value: "" } })
+		expect(input.value).toBe("")
+
+		const [field, info] = setField.mock.calls.at(-1)!
+		expect(field).toBe("openAiCustomModelInfo")
+		expect(info).toMatchObject({ contextWindow: 128_000, supportsPromptCache: false })
+		expect(info.maxTokens).toBeUndefined()
+	})
+
+	it("stays empty after blur and allows typing a new limit", () => {
+		const { setField, input } = renderWithSavedMaxTokens(4096)
+
+		fireEvent.change(input, { target: { value: "" } })
+		fireEvent.blur(input)
+		expect(input.value).toBe("")
+
+		fireEvent.change(input, { target: { value: "8192" } })
+		expect(input.value).toBe("8192")
+		expect(setField).toHaveBeenLastCalledWith("openAiCustomModelInfo", expect.objectContaining({ maxTokens: 8192 }))
+	})
+
+	it("shows a max output tokens value that changes outside the field", () => {
+		const props = (maxTokens?: number) => ({
+			apiConfiguration: {
+				openAiCustomModelInfo: { contextWindow: 128_000, supportsPromptCache: false, maxTokens },
+			},
+			setApiConfigurationField: vi.fn(),
+			organizationAllowList: { allowAll: true, providers: {} },
+		})
+		const { rerender } = render(<OpenAICompatible {...props(4096)} />)
+		const input = screen.getByPlaceholderText("settings:placeholders.numbers.maxTokens") as HTMLInputElement
+
+		rerender(<OpenAICompatible {...props(-1)} />)
+		expect(input.value).toBe("-1")
+	})
+})
