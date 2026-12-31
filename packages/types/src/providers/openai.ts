@@ -2,6 +2,7 @@ import { z } from "zod"
 
 import { modelInfoSchema, type ModelInfo } from "../model.js"
 import { providerIdentifiers } from "../provider-identifiers.js"
+import { requestHeaderPresetSchema } from "./request-headers.js"
 import {
 	baseProviderSettingsShape,
 	createModelIdAccessor,
@@ -1228,6 +1229,7 @@ export const openAiProviderDefinition = createProviderDefinition({
 		openAiUseResponsesApi: z.boolean().optional(),
 		openAiHostHeader: z.string().optional(), // Keep temporarily for backward compatibility during migration.
 		openAiHeaders: z.record(z.string(), z.string()).optional(),
+		openAiHeaderPreset: requestHeaderPresetSchema.optional(),
 		openAiExtraBody: openAiExtraBodySchema,
 	},
 })

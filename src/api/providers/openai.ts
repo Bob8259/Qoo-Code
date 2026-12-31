@@ -1,3 +1,5 @@
+import { createHash } from "crypto"
+
 import { Anthropic } from "@anthropic-ai/sdk"
 import OpenAI, { AzureOpenAI } from "openai"
 import axios from "axios"
@@ -13,6 +15,7 @@ import {
 	DEFAULT_OPEN_AI_STRICT_TOOL_SCHEMAS,
 	OPENAI_AZURE_AI_INFERENCE_PATH,
 	parseOpenAiExtraBody,
+	type RequestHeaderPreset,
 } from "@roo-code/types"
 
 import type { ApiHandlerOptions } from "../../shared/api"
@@ -37,7 +40,8 @@ import {
 import { OutputTokenLimitError } from "./utils/output-token-limit-error"
 import { getModelParams } from "../transform/model-params"
 
-import { DEFAULT_HEADERS, NOT_PROVIDED } from "./constants"
+import { NOT_PROVIDED } from "./constants"
+import { resolveRequestHeaders } from "./request-headers"
 import { BaseProvider } from "./base-provider"
 import type { SingleCompletionHandler, ApiHandlerCreateMessageMetadata, CompletePromptOptions } from "../index"
 import { handleOpenAIError } from "./utils/error-handler"
@@ -93,10 +97,7 @@ export class OpenAiHandler extends BaseProvider implements SingleCompletionHandl
 		const isAzureAiInference = this._isAzureAiInference(this.options.openAiBaseUrl)
 		const isAzureOpenAi = isAzureOpenAiBaseUrl(this.options.openAiBaseUrl, options.openAiUseAzure)
 
-		const headers = {
-			...DEFAULT_HEADERS,
-			...(this.options.openAiHeaders || {}),
-		}
+		const headers = resolveRequestHeaders(this.options)
 
 		const isAzureV1 = isAzureV1BaseUrl(baseURL)
 		if (isAzureAiInference && this.options.openAiUseResponsesApi) {
@@ -184,12 +185,20 @@ export class OpenAiHandler extends BaseProvider implements SingleCompletionHandl
 			return
 		}
 
-		let systemMessage: OpenAI.Chat.ChatCompletionSystemMessageParam = {
+		const systemMessage: OpenAI.Chat.ChatCompletionSystemMessageParam = {
 			role: "system",
 			// Sanitize lone UTF-16 surrogates: providers validating the JSON body
 			// (e.g. DeepSeek) reject the whole request otherwise. See #461.
 			content: sanitizeSurrogates(systemPrompt),
 		}
+
+		// OpenAI-compatible endpoints cache prompt prefixes automatically. Do not inject
+		// Anthropic-style `cache_control` markers here: rewriting them onto a moving
+		// window of messages changes the serialized prefix on every turn, which defeats
+		// prefix caching on gateways that hash the request body (and is unnecessary for
+		// token-based automatic caching). Cache affinity rides on the stable
+		// `prompt_cache_key` field instead.
+		const promptCacheKey = this.getPromptCacheKey(modelInfo, metadata)
 
 		if (this.options.openAiStreamingEnabled ?? true) {
 			let convertedMessages
@@ -197,47 +206,7 @@ export class OpenAiHandler extends BaseProvider implements SingleCompletionHandl
 			if (deepseekReasoner) {
 				convertedMessages = convertToR1Format([{ role: "user", content: systemPrompt }, ...messages])
 			} else {
-				if (modelInfo.supportsPromptCache) {
-					systemMessage = {
-						role: "system",
-						content: [
-							{
-								type: "text",
-								text: sanitizeSurrogates(systemPrompt),
-								// @ts-ignore-next-line
-								cache_control: { type: "ephemeral" },
-							},
-						],
-					}
-				}
-
 				convertedMessages = [systemMessage, ...convertToOpenAiMessages(messages)]
-
-				if (modelInfo.supportsPromptCache) {
-					// Note: the following logic is copied from openrouter:
-					// Add cache_control to the last two user messages
-					// (note: this works because we only ever add one user message at a time, but if we added multiple we'd need to mark the user message before the last assistant message)
-					const lastTwoUserMessages = convertedMessages.filter((msg) => msg.role === "user").slice(-2)
-
-					lastTwoUserMessages.forEach((msg) => {
-						if (typeof msg.content === "string") {
-							msg.content = [{ type: "text", text: msg.content }]
-						}
-
-						if (Array.isArray(msg.content)) {
-							// NOTE: this is fine since env details will always be added at the end. but if it weren't there, and the user added a image_url type message, it would pop a text part before it and then move it after to the end.
-							let lastTextPart = msg.content.filter((part) => part.type === "text").pop()
-
-							if (!lastTextPart) {
-								lastTextPart = { type: "text", text: "..." }
-								msg.content.push(lastTextPart)
-							}
-
-							// @ts-ignore-next-line
-							lastTextPart["cache_control"] = { type: "ephemeral" }
-						}
-					})
-				}
 			}
 
 			const isGrokXAI = this._isGrokXAI(this.options.openAiBaseUrl)
@@ -260,6 +229,7 @@ export class OpenAiHandler extends BaseProvider implements SingleCompletionHandl
 				tools: this.convertToolsForOpenAI(metadata?.tools, strictToolSchemas),
 				tool_choice: metadata?.tool_choice,
 				...(isDatabricks ? {} : { parallel_tool_calls: metadata?.parallelToolCalls ?? true }),
+				...(isDatabricks || !promptCacheKey ? {} : { prompt_cache_key: promptCacheKey }),
 			}
 
 			// Add max_tokens if needed
@@ -330,6 +300,7 @@ export class OpenAiHandler extends BaseProvider implements SingleCompletionHandl
 				tools: this.convertToolsForOpenAI(metadata?.tools, strictToolSchemas),
 				tool_choice: metadata?.tool_choice,
 				...(isDatabricks ? {} : { parallel_tool_calls: metadata?.parallelToolCalls ?? true }),
+				...(isDatabricks || !promptCacheKey ? {} : { prompt_cache_key: promptCacheKey }),
 			}
 
 			requestOptions.messages = applyThoughtSignatures(messages, requestOptions.messages, {
@@ -506,6 +477,30 @@ export class OpenAiHandler extends BaseProvider implements SingleCompletionHandl
 		return modelId.includes("deepseek-reasoner") || (this.options.openAiR1FormatEnabled ?? false)
 	}
 
+	/**
+	 * Returns the prompt-cache routing key for this request when the endpoint
+	 * supports prompt caching.
+	 *
+	 * The key stays identical across every turn of one task, so the growing prefix
+	 * keeps landing on the same backend cache, and differs between tasks. The task
+	 * id is stable across turns and resumes; when it exceeds the 64-character
+	 * provider limit it is hashed instead of sliced so distinct task ids keep
+	 * distinct keys. Returns undefined when caching is disabled or no task id is
+	 * available, so the field is omitted rather than sent empty.
+	 */
+	private getPromptCacheKey(modelInfo: ModelInfo, metadata?: ApiHandlerCreateMessageMetadata): string | undefined {
+		if (!modelInfo.supportsPromptCache) {
+			return undefined
+		}
+
+		const key = metadata?.taskId
+		if (!key) {
+			return undefined
+		}
+
+		return key.length > 64 ? createHash("sha256").update(key).digest("hex") : key
+	}
+
 	override getModel() {
 		const id = this.options.openAiModelId ?? ""
 		const info: ModelInfo = this.options.openAiCustomModelInfo ?? openAiModelInfoSaneDefaults
@@ -617,6 +612,7 @@ export class OpenAiHandler extends BaseProvider implements SingleCompletionHandl
 		// the same strict value as `??`.
 		const strictToolSchemas = this.options.openAiStrictToolSchemas ?? DEFAULT_OPEN_AI_STRICT_TOOL_SCHEMAS
 		const isDatabricks = isDatabricksEndpoint(this.options.openAiBaseUrl)
+		const promptCacheKey = this.getPromptCacheKey(modelInfo, metadata)
 
 		if (this.options.openAiStreamingEnabled ?? true) {
 			const isGrokXAI = this._isGrokXAI(this.options.openAiBaseUrl)
@@ -638,6 +634,7 @@ export class OpenAiHandler extends BaseProvider implements SingleCompletionHandl
 				tools: this.convertToolsForOpenAI(metadata?.tools, strictToolSchemas),
 				tool_choice: metadata?.tool_choice,
 				...(isDatabricks ? {} : { parallel_tool_calls: metadata?.parallelToolCalls ?? true }),
+				...(isDatabricks || !promptCacheKey ? {} : { prompt_cache_key: promptCacheKey }),
 			}
 
 			// O3 family models do not support the deprecated max_tokens parameter
@@ -674,6 +671,7 @@ export class OpenAiHandler extends BaseProvider implements SingleCompletionHandl
 				tools: this.convertToolsForOpenAI(metadata?.tools, strictToolSchemas),
 				tool_choice: metadata?.tool_choice,
 				...(isDatabricks ? {} : { parallel_tool_calls: metadata?.parallelToolCalls ?? true }),
+				...(isDatabricks || !promptCacheKey ? {} : { prompt_cache_key: promptCacheKey }),
 			}
 
 			// O3 family models do not support the deprecated max_tokens parameter
@@ -820,7 +818,12 @@ export class OpenAiHandler extends BaseProvider implements SingleCompletionHandl
 	}
 }
 
-export async function getOpenAiModels(baseUrl?: string, apiKey?: string, openAiHeaders?: Record<string, string>) {
+export async function getOpenAiModels(
+	baseUrl?: string,
+	apiKey?: string,
+	openAiHeaders?: Record<string, string>,
+	openAiHeaderPreset?: RequestHeaderPreset,
+) {
 	try {
 		if (!baseUrl) {
 			return []
@@ -834,10 +837,7 @@ export async function getOpenAiModels(baseUrl?: string, apiKey?: string, openAiH
 		}
 
 		const config: Record<string, any> = {}
-		const headers: Record<string, string> = {
-			...DEFAULT_HEADERS,
-			...(openAiHeaders || {}),
-		}
+		const headers: Record<string, string> = resolveRequestHeaders({ openAiHeaderPreset, openAiHeaders })
 
 		if (apiKey) {
 			headers["Authorization"] = `Bearer ${apiKey}`

@@ -449,6 +449,17 @@
 		"openAiNativeDeploymentNameDescription": "Wird in API-Anfragen anstelle des ausgewählten Modells als Modell gesendet. Verwenden Sie diese Option, wenn Ihr Endpunkt Modelle über einen Bereitstellungsnamen adressiert, etwa Azure AI Foundry. Funktionen und Preise stammen weiterhin vom ausgewählten Modell.",
 		"useReasoning": "Reasoning aktivieren",
 		"customHeaders": "Benutzerdefinierte Headers",
+		"requestHeadersPreset": "Anfrage-Header",
+		"requestHeadersPresetDescription": "Wähle die Client-Identitäts-Header, die mit Anfragen gesendet werden. Benutzerdefinierte Header unten überschreiben oder erweitern die Voreinstellung.",
+		"requestHeadersPresets": {
+			"qoo": "Qoo Code (Standard)",
+			"opencode": "OpenCode",
+			"deepseekHarness": "DeepSeek Harness",
+			"zooCode": "Z Code",
+			"claudeCode": "Claude Code",
+			"codex": "Codex",
+			"custom": "Benutzerdefiniert (nur aufgeführte Header)"
+		},
 		"headerName": "Header-Name",
 		"headerValue": "Header-Wert",
 		"noCustomHeaders": "Keine benutzerdefinierten Headers definiert. Klicke auf die + Schaltfläche, um einen hinzuzufügen.",

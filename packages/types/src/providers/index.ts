@@ -35,6 +35,7 @@ export * from "./zai.js"
 export * from "./minimax.js"
 export * from "./mimo.js"
 export * from "./zoo-gateway.js"
+export * from "./request-headers.js"
 
 export type { ProviderDefinition } from "./common.js"
 

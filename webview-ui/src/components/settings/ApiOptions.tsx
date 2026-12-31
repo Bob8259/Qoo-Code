@@ -236,6 +236,9 @@ const ApiOptions = ({
 						apiKey: apiConfiguration.openAiApiKey,
 						customHeaders: {}, // Reserved for any additional headers.
 						openAiHeaders: headerObject,
+						...(apiConfiguration.openAiHeaderPreset
+							? { openAiHeaderPreset: apiConfiguration.openAiHeaderPreset }
+							: {}),
 					},
 				})
 			} else if (selectedProvider === providerIdentifiers.ollama) {

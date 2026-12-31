@@ -475,6 +475,17 @@
 		"openAiNativeDeploymentNameDescription": "在 API 請求中作為模型傳送，而非所選模型。當您的端點依部署名稱（例如 Azure AI Foundry）定址模型時使用。功能與定價仍來自所選模型。",
 		"useReasoning": "啟用推理",
 		"customHeaders": "自訂標頭",
+		"requestHeadersPreset": "請求標頭",
+		"requestHeadersPresetDescription": "選擇隨請求傳送的用戶端身分標頭。下方的自訂標頭會覆寫或擴充預設。",
+		"requestHeadersPresets": {
+			"qoo": "Qoo Code（預設）",
+			"opencode": "OpenCode",
+			"deepseekHarness": "DeepSeek Harness",
+			"zooCode": "Z Code",
+			"claudeCode": "Claude Code",
+			"codex": "Codex",
+			"custom": "自訂（僅使用列出的標頭）"
+		},
 		"headerName": "標頭名稱",
 		"headerValue": "標頭值",
 		"noCustomHeaders": "尚未定義自訂標頭。點選 + 按鈕以新增。",

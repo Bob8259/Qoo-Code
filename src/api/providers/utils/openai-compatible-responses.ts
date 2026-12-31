@@ -1,3 +1,5 @@
+import { createHash } from "crypto"
+
 import type OpenAI from "openai"
 import { isOSeriesModelId } from "./is-o-series-model"
 import type { ModelInfo } from "@roo-code/types"
@@ -68,6 +70,12 @@ export function buildResponsesRequest({
 	})
 	// The deep sanitizer preserves the message structure and only replaces strings.
 	const sanitizedHistory = sanitizeSurrogatesDeep(history) as ResponsesApiMessage[]
+	const promptCacheKey =
+		modelInfo.supportsPromptCache && metadata?.taskId
+			? metadata.taskId.length > 64
+				? createHash("sha256").update(metadata.taskId).digest("hex")
+				: metadata.taskId
+			: undefined
 	const requestBody: OpenAI.Responses.ResponseCreateParams = {
 		model: options.openAiModelId ?? "",
 		instructions: sanitizeSurrogates(systemPrompt),
@@ -75,6 +83,7 @@ export function buildResponsesRequest({
 		stream: options.openAiStreamingEnabled ?? true,
 		// Stateless operation: don't store responses server-side.
 		store: false,
+		...(promptCacheKey ? { prompt_cache_key: promptCacheKey } : {}),
 	}
 
 	// The Responses API takes reasoning as `reasoning: { effort }` instead of

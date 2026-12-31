@@ -1,7 +1,6 @@
 export function markdownFormattingSection(): string {
-	return `====
-
-MARKDOWN RULES
-
-ALL responses MUST show ANY \`language construct\` OR filename reference as clickable, exactly as [\`filename OR language.declaration()\`](relative/file/path.ext:line); line is required for \`syntax\` and optional for filename links. This applies to ALL markdown responses and ALSO those in attempt_completion`
+	return `# Harness
+- Responses are rendered as GitHub-flavored Markdown.
+- Format file references as [\`path\`](relative/file/path:line) when it helps the user.
+- Run independent tool calls in parallel. They run at the same time, so they can't depend on each other.`
 }

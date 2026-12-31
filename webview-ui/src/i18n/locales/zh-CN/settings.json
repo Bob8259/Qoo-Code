@@ -448,6 +448,17 @@
 		"openAiNativeDeploymentNameDescription": "在 API 请求中作为模型发送，而不是所选模型。当您的端点按部署名称（如 Azure AI Foundry）寻址模型时使用。功能和定价仍来自所选模型。",
 		"useReasoning": "启用推理",
 		"customHeaders": "自定义标头",
+		"requestHeadersPreset": "请求标头",
+		"requestHeadersPresetDescription": "选择随请求发送的客户端身份标头。下方的自定义标头会覆盖或扩展预设。",
+		"requestHeadersPresets": {
+			"qoo": "Qoo Code（默认）",
+			"opencode": "OpenCode",
+			"deepseekHarness": "DeepSeek Harness",
+			"zooCode": "Z Code",
+			"claudeCode": "Claude Code",
+			"codex": "Codex",
+			"custom": "自定义（仅使用列出的标头）"
+		},
 		"headerName": "标头名称",
 		"headerValue": "标头值",
 		"noCustomHeaders": "暂无自定义标头。点击 + 按钮添加。",

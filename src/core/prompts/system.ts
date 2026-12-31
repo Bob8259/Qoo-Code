@@ -22,7 +22,7 @@ import { resolveEffectiveToolPolicy } from "./tools/effective-tool-policy"
 import {
 	getRulesSection,
 	getSystemInfoSection,
-	getObjectiveSection,
+	getCommunicationSection,
 	getSharedToolUseSection,
 	getToolUseGuidelinesSection,
 	getCapabilitiesSection,
@@ -99,7 +99,13 @@ async function generatePrompt(
 
 	const basePrompt = `${roleDefinition}
 
+You are an AI agent running in Qoo Code, a coding agent harness. Help the user accomplish their goals using the tools you have available.
+
 ${markdownFormattingSection()}
+
+${getCommunicationSection(policy)}
+
+${getRulesSection(cwd, settings, policy)}
 
 ${getSharedToolUseSection()}${toolsCatalog}
 
@@ -107,13 +113,9 @@ ${getToolUseGuidelinesSection(policy)}
 
 ${getCapabilitiesSection(policy)}
 
-${modesSection}
-${skillsSection ? `\n${skillsSection}` : ""}
-${getRulesSection(cwd, settings, policy)}
+${modesSection}${skillsSection ? `\n\n${skillsSection}` : ""}
 
 ${getSystemInfoSection(cwd, policy)}
-
-${getObjectiveSection(policy)}
 
 ${await addCustomInstructions(baseInstructions, globalCustomInstructions || "", cwd, mode, {
 	language,

@@ -14,6 +14,7 @@ import {
 	openAiModelInfoSaneDefaults,
 	DEEP_SEEK_DEFAULT_TEMPERATURE,
 	azureOpenAiDefaultApiVersion,
+	REQUEST_HEADER_PRESETS,
 	type ModelInfo,
 	providerIdentifiers,
 } from "@roo-code/types"
@@ -352,12 +353,42 @@ describe("OpenAiHandler", () => {
 				baseURL: expect.any(String),
 				apiKey: expect.any(String),
 				defaultHeaders: {
-					"HTTP-Referer": "https://github.com/Zoo-Code-Org/Zoo-Code",
-					"X-Title": "Zoo Code",
-					"User-Agent": `ZooCode/${Package.version}`,
+					"HTTP-Referer": "https://github.com/Bob8259/Qoo-Code",
+					"X-Title": "Qoo Code",
+					"User-Agent": `QooCode/${Package.version}`,
 				},
 				timeout: MOCK_TIMEOUT_MS,
 			})
+		})
+
+		it("should use the selected request header preset and merge custom headers on top", () => {
+			new OpenAiHandler({
+				...mockOptions,
+				openAiHeaderPreset: "opencode",
+				openAiHeaders: { "X-Custom": "custom-value", "X-Title": "override" },
+			})
+
+			expect(vi.mocked(OpenAI)).toHaveBeenLastCalledWith(
+				expect.objectContaining({
+					defaultHeaders: {
+						...REQUEST_HEADER_PRESETS.opencode.headers,
+						"X-Custom": "custom-value",
+						"X-Title": "override",
+					},
+				}),
+			)
+		})
+
+		it("should send only custom headers when the custom preset is selected", () => {
+			new OpenAiHandler({
+				...mockOptions,
+				openAiHeaderPreset: "custom",
+				openAiHeaders: { "X-Only": "custom-value" },
+			})
+
+			expect(vi.mocked(OpenAI)).toHaveBeenLastCalledWith(
+				expect.objectContaining({ defaultHeaders: { "X-Only": "custom-value" } }),
+			)
 		})
 
 		it.each([
@@ -3258,6 +3289,29 @@ describe("getOpenAiModels", () => {
 		)
 	})
 
+	it("should resolve request headers from the selected preset", async () => {
+		const mockResponse = {
+			data: {
+				data: [{ id: "model-1" }],
+			},
+		}
+		vi.mocked(axios.get).mockResolvedValueOnce(mockResponse)
+
+		await getOpenAiModels("https://api.example.com/v1", "test-key", undefined, "zoo-code")
+
+		expect(axios.get).toHaveBeenCalledWith(
+			"https://api.example.com/v1/models",
+			expect.objectContaining({
+				headers: expect.objectContaining({
+					"User-Agent": "ZooCode/3.104.1",
+					"HTTP-Referer": "https://github.com/Zoo-Code-Org/Zoo-Code",
+					"X-Title": "Zoo Code",
+					Authorization: "Bearer test-key",
+				}),
+			}),
+		)
+	})
+
 	it("should handle API errors gracefully", async () => {
 		vi.mocked(axios.get).mockRejectedValueOnce(new Error("Network error"))
 
@@ -3355,7 +3409,7 @@ describe("OpenAiHandler lone surrogate sanitization (#461)", () => {
 		expect(request.tools[0].function.description).toBe(sanitized)
 	})
 
-	it("sanitizes the system prompt inside the cache_control block when streaming with prompt caching", async () => {
+	it("keeps the system prompt as a stable string and sends prompt_cache_key when caching is enabled", async () => {
 		const handler = new OpenAiHandler(
 			makeApiHandlerOptions({
 				openAiApiKey: "test-api-key",
@@ -3371,12 +3425,108 @@ describe("OpenAiHandler lone surrogate sanitization (#461)", () => {
 
 		expect(mockCreate).toHaveBeenCalledOnce()
 		const request = mockCreate.mock.calls[0][0]
-		expect(request.messages[0]).toEqual({
-			role: "system",
-			content: [{ type: "text", text: "system \uFFFD prompt", cache_control: { type: "ephemeral" } }],
-		})
+		expect(request.messages[0]).toEqual({ role: "system", content: "system \uFFFD prompt" })
+		// No shifting Anthropic-style cache_control markers in an OpenAI-compatible body.
+		expect(JSON.stringify(request.messages)).not.toContain("cache_control")
+		expect(request.prompt_cache_key).toBe("task-1")
 		expect(request.stream).toBe(true)
 		expectNoLoneSurrogates(request)
+	})
+
+	it("keeps the request prefix byte-stable across turns for cached OpenAI-compatible models", async () => {
+		const handler = new OpenAiHandler(
+			makeApiHandlerOptions({
+				openAiApiKey: "test-api-key",
+				openAiModelId: "gpt-4",
+				openAiBaseUrl: "https://api.openai.com/v1",
+				openAiCustomModelInfo: { ...openAiModelInfoSaneDefaults, supportsPromptCache: true },
+			}),
+		)
+
+		await collectStream(
+			handler.createMessage("system prompt", [{ role: "user", content: "hi" }], { taskId: "task-1" }),
+		)
+		const first = mockCreate.mock.calls[0][0]
+		const firstPrefix = JSON.stringify(first.messages)
+
+		await collectStream(
+			handler.createMessage(
+				"system prompt",
+				[
+					{ role: "user", content: "hi" },
+					{ role: "assistant", content: "hello" },
+					{ role: "user", content: "next" },
+				],
+				{ taskId: "task-1" },
+			),
+		)
+		const second = mockCreate.mock.calls[1][0]
+
+		expect(JSON.stringify(second.messages.slice(0, first.messages.length))).toBe(firstPrefix)
+		expect(JSON.stringify(second.messages)).not.toContain("cache_control")
+		expect(second.prompt_cache_key).toBe(first.prompt_cache_key)
+	})
+
+	it("omits prompt_cache_key when caching is disabled or no task id is provided", async () => {
+		const cachedHandler = new OpenAiHandler(
+			makeApiHandlerOptions({
+				openAiApiKey: "test-api-key",
+				openAiModelId: "gpt-4",
+				openAiBaseUrl: "https://api.openai.com/v1",
+				openAiCustomModelInfo: { ...openAiModelInfoSaneDefaults, supportsPromptCache: true },
+			}),
+		)
+		await collectStream(cachedHandler.createMessage("system", [{ role: "user", content: "hi" }]))
+		expect(mockCreate.mock.calls[0][0]).not.toHaveProperty("prompt_cache_key")
+
+		const uncachedHandler = new OpenAiHandler(
+			makeApiHandlerOptions({
+				openAiApiKey: "test-api-key",
+				openAiModelId: "gpt-4",
+				openAiBaseUrl: "https://api.openai.com/v1",
+				openAiCustomModelInfo: { ...openAiModelInfoSaneDefaults, supportsPromptCache: false },
+			}),
+		)
+		await collectStream(
+			uncachedHandler.createMessage("system", [{ role: "user", content: "hi" }], { taskId: "task-1" }),
+		)
+		expect(mockCreate.mock.calls[1][0]).not.toHaveProperty("prompt_cache_key")
+	})
+
+	it("hashes long task ids into a stable 64-character prompt_cache_key", async () => {
+		const handler = new OpenAiHandler(
+			makeApiHandlerOptions({
+				openAiApiKey: "test-api-key",
+				openAiModelId: "gpt-4",
+				openAiBaseUrl: "https://api.openai.com/v1",
+				openAiCustomModelInfo: { ...openAiModelInfoSaneDefaults, supportsPromptCache: true },
+			}),
+		)
+		const taskId = `task-${"x".repeat(100)}`
+
+		await collectStream(handler.createMessage("system", [{ role: "user", content: "hi" }], { taskId }))
+		await collectStream(handler.createMessage("system", [{ role: "user", content: "hi" }], { taskId }))
+
+		const firstKey = mockCreate.mock.calls[0][0].prompt_cache_key
+		const secondKey = mockCreate.mock.calls[1][0].prompt_cache_key
+		expect(firstKey).toHaveLength(64)
+		expect(firstKey).toBe(secondKey)
+		expect(firstKey).not.toBe(taskId)
+	})
+
+	it("omits prompt_cache_key for Databricks endpoints that reject unsupported fields", async () => {
+		const handler = new OpenAiHandler(
+			makeApiHandlerOptions({
+				openAiApiKey: "test-api-key",
+				openAiModelId: "gpt-4",
+				openAiBaseUrl: "https://dbc-test.cloud.databricks.com/serving-endpoints",
+				openAiCustomModelInfo: { ...openAiModelInfoSaneDefaults, supportsPromptCache: true },
+			}),
+		)
+
+		await collectStream(handler.createMessage("system", [{ role: "user", content: "hi" }], { taskId: "task-1" }))
+
+		expect(mockCreate.mock.calls[0][0]).not.toHaveProperty("prompt_cache_key")
 	})
 
 	it("sanitizes the system prompt string for non-streaming requests", async () => {

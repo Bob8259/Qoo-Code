@@ -785,6 +785,39 @@ describe("ProviderSettingsManager", () => {
 			expect(storedProfiles.apiConfigs.anthropic).not.toHaveProperty("openAiExtraBody")
 		})
 
+		it("persists the request header preset only on OpenAI-compatible profiles", async () => {
+			mockSecrets.get.mockResolvedValue(
+				JSON.stringify({
+					currentApiConfigName: "default",
+					apiConfigs: { default: {} },
+					modeApiConfigs: {},
+				}),
+			)
+
+			await providerSettingsManager.saveConfig("opencode-relay", {
+				apiProvider: providerIdentifiers.openai,
+				openAiModelId: "glm-5.3-flash",
+				openAiHeaderPreset: "opencode",
+			})
+
+			let storedProfiles = JSON.parse(mockSecrets.store.mock.calls.at(-1)?.[1])
+			expect(storedProfiles.apiConfigs["opencode-relay"]).toMatchObject({ openAiHeaderPreset: "opencode" })
+
+			mockSecrets.get.mockResolvedValue(JSON.stringify(storedProfiles))
+			const reloadedManager = new ProviderSettingsManager(mockContext)
+			expect((await reloadedManager.getProfile({ name: "opencode-relay" })).openAiHeaderPreset).toBe("opencode")
+
+			mockSecrets.get.mockResolvedValue(JSON.stringify(storedProfiles))
+			await providerSettingsManager.saveConfig("anthropic", {
+				apiProvider: providerIdentifiers.anthropic,
+				apiKey: "test-key",
+				openAiHeaderPreset: "opencode",
+			})
+
+			storedProfiles = JSON.parse(mockSecrets.store.mock.calls.at(-1)?.[1])
+			expect(storedProfiles.apiConfigs.anthropic).not.toHaveProperty("openAiHeaderPreset")
+		})
+
 		it("should only save provider relevant settings", async () => {
 			mockSecrets.get.mockResolvedValue(
 				JSON.stringify({

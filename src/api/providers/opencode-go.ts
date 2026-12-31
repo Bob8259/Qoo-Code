@@ -35,7 +35,7 @@ import type {
 import { RouterProvider } from "./router-provider"
 import { getOpencodeGoModels } from "./fetchers/opencode-go"
 import { extractReasoningFromDelta } from "./utils/extract-reasoning"
-import { DEFAULT_HEADERS } from "./constants"
+import { resolveRequestHeaders } from "./request-headers"
 import { calculateApiCostAnthropic, calculateApiCostOpenAI } from "../../shared/cost"
 import {
 	convertOpenAIToolsToAnthropic,
@@ -132,8 +132,7 @@ export class OpencodeGoHandler extends RouterProvider implements SingleCompletio
 			baseURL: "https://opencode.ai/zen/go",
 			apiKey: options.opencodeGoApiKey,
 			defaultHeaders: {
-				...DEFAULT_HEADERS,
-				...(options.openAiHeaders || {}),
+				...resolveRequestHeaders(options),
 				// completePrompt has no taskId metadata, so the per-handler
 				// session id provides operator-side session affinity here;
 				// streaming requests override it with taskId when available.

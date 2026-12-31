@@ -448,6 +448,17 @@
 		"openAiNativeDeploymentNameDescription": "선택한 모델 대신 API 요청에서 모델로 전송됩니다. Azure AI Foundry처럼 엔드포인트가 배포 이름으로 모델을 지정할 때 사용하세요. 기능과 가격은 계속 선택한 모델에서 가져옵니다.",
 		"useReasoning": "추론 활성화",
 		"customHeaders": "사용자 정의 헤더",
+		"requestHeadersPreset": "요청 헤더",
+		"requestHeadersPresetDescription": "요청과 함께 전송되는 클라이언트 식별 헤더를 선택합니다. 아래의 사용자 정의 헤더가 프리셋을 덮어쓰거나 확장합니다.",
+		"requestHeadersPresets": {
+			"qoo": "Qoo Code (기본값)",
+			"opencode": "OpenCode",
+			"deepseekHarness": "DeepSeek Harness",
+			"zooCode": "Z Code",
+			"claudeCode": "Claude Code",
+			"codex": "Codex",
+			"custom": "사용자 정의 (나열된 헤더만)"
+		},
 		"headerName": "헤더 이름",
 		"headerValue": "헤더 값",
 		"noCustomHeaders": "정의된 사용자 정의 헤더가 없습니다. + 버튼을 클릭하여 추가하세요.",

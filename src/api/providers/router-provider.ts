@@ -8,7 +8,8 @@ import { BaseProvider } from "./base-provider"
 import { getModels, getModelsFromCache, refreshModels } from "./fetchers/modelCache"
 import { detachOnAbort } from "./utils/abort-signal"
 
-import { DEFAULT_HEADERS, NOT_PROVIDED } from "./constants"
+import { NOT_PROVIDED } from "./constants"
+import { resolveRequestHeaders } from "./request-headers"
 
 type RouterProviderOptions = {
 	name: RouterName
@@ -43,10 +44,7 @@ export abstract class RouterProvider extends BaseProvider {
 		this.client = new OpenAI({
 			baseURL,
 			apiKey: apiKey ?? NOT_PROVIDED,
-			defaultHeaders: {
-				...DEFAULT_HEADERS,
-				...(options.openAiHeaders || {}),
-			},
+			defaultHeaders: resolveRequestHeaders(options),
 			timeout: this.timeoutMs,
 		})
 	}

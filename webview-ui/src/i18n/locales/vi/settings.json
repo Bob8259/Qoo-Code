@@ -448,6 +448,17 @@
 		"openAiNativeDeploymentNameDescription": "Được gửi dưới dạng mô hình trong các yêu cầu API thay cho mô hình đã chọn. Sử dụng khi endpoint của bạn định địa chỉ mô hình theo tên triển khai, chẳng hạn như Azure AI Foundry. Khả năng và giá vẫn lấy từ mô hình đã chọn.",
 		"useReasoning": "Bật lý luận",
 		"customHeaders": "Tiêu đề tùy chỉnh",
+		"requestHeadersPreset": "Tiêu đề yêu cầu",
+		"requestHeadersPresetDescription": "Chọn tiêu đề nhận diện ứng dụng khách được gửi cùng yêu cầu. Tiêu đề tùy chỉnh bên dưới ghi đè hoặc mở rộng cài đặt sẵn.",
+		"requestHeadersPresets": {
+			"qoo": "Qoo Code (mặc định)",
+			"opencode": "OpenCode",
+			"deepseekHarness": "DeepSeek Harness",
+			"zooCode": "Z Code",
+			"claudeCode": "Claude Code",
+			"codex": "Codex",
+			"custom": "Tùy chỉnh (chỉ các tiêu đề được liệt kê)"
+		},
 		"headerName": "Tên tiêu đề",
 		"headerValue": "Giá trị tiêu đề",
 		"noCustomHeaders": "Chưa có tiêu đề tùy chỉnh nào được định nghĩa. Nhấp vào nút + để thêm.",

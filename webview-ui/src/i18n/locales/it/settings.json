@@ -450,6 +450,17 @@
 		"openAiNativeDeploymentNameDescription": "Inviato come modello nelle richieste API al posto del modello selezionato. Usalo quando il tuo endpoint indirizza i modelli in base al nome della distribuzione, come Azure AI Foundry. Le funzionalità e i prezzi provengono comunque dal modello selezionato.",
 		"useReasoning": "Abilita ragionamento",
 		"customHeaders": "Intestazioni personalizzate",
+		"requestHeadersPreset": "Intestazioni della richiesta",
+		"requestHeadersPresetDescription": "Scegli le intestazioni di identità del client inviate con le richieste. Le intestazioni personalizzate sotto sovrascrivono o estendono il preset.",
+		"requestHeadersPresets": {
+			"qoo": "Qoo Code (predefinito)",
+			"opencode": "OpenCode",
+			"deepseekHarness": "DeepSeek Harness",
+			"zooCode": "Z Code",
+			"claudeCode": "Claude Code",
+			"codex": "Codex",
+			"custom": "Personalizzato (solo intestazioni elencate)"
+		},
 		"headerName": "Nome intestazione",
 		"headerValue": "Valore intestazione",
 		"noCustomHeaders": "Nessuna intestazione personalizzata definita. Fai clic sul pulsante + per aggiungerne una.",

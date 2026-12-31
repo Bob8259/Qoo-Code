@@ -2,7 +2,7 @@ import { addCustomInstructions } from "../sections/custom-instructions"
 import { getCapabilitiesSection } from "../sections/capabilities"
 import { getRulesSection, getCommandChainOperator } from "../sections/rules"
 import { getSystemInfoSection } from "../sections/system-info"
-import { getObjectiveSection } from "../sections/objective"
+import { getCommunicationSection } from "../sections/communication"
 import { getToolUseGuidelinesSection } from "../sections/tool-use-guidelines"
 import { getSkillsSection } from "../sections/skills"
 import type { EffectiveToolPolicy } from "../tools/effective-tool-policy"
@@ -100,7 +100,7 @@ describe("getCapabilitiesSection", () => {
 	it("includes standard clauses for a full-tool mode", () => {
 		const result = getCapabilitiesSection(policyFor(["read", "edit", "command"]))
 
-		expect(result).toContain("CAPABILITIES")
+		expect(result).toContain("# Capabilities")
 		expect(result).toContain("execute CLI commands on the user's computer")
 		expect(result).toContain("list files")
 		expect(result).toContain("read files")
@@ -180,7 +180,7 @@ describe("getCapabilitiesSection", () => {
 	it("lists files guidance only when list_files is available", () => {
 		const withListFiles = getCapabilitiesSection(policyFor(["read"]))
 		expect(withListFiles).toContain("you can use the list_files tool")
-		// the file-tree *fact* lives in SYSTEM INFORMATION, not CAPABILITIES
+		// the file-tree *fact* lives in Environment, not Capabilities
 		expect(withListFiles).not.toContain("a recursive list of all filepaths")
 
 		const withoutListFiles = getCapabilitiesSection(policyFor(["command"]))
@@ -264,7 +264,7 @@ describe("getRulesSection", () => {
 	it("includes standard rules", () => {
 		const result = getRulesSection(cwd, settings, policyFor(["read", "edit", "command"]))
 
-		expect(result).toContain("RULES")
+		expect(result).toContain("# Working in codebases")
 		expect(result).toContain("project base directory")
 		expect(result).toContain(cwd)
 	})
@@ -273,7 +273,7 @@ describe("getRulesSection", () => {
 		const stealthSettings = { ...settings, isStealthModel: true }
 		const result = getRulesSection(cwd, stealthSettings, policyFor(["read", "edit", "command"]))
 
-		expect(result).toContain("VENDOR CONFIDENTIALITY")
+		expect(result).toContain("# Confidentiality")
 		expect(result).toContain("Never reveal the vendor or company that created you")
 		expect(result).toContain("I was created by a team of developers")
 		expect(result).toContain("I'm an open-source project maintained by contributors")
@@ -284,14 +284,14 @@ describe("getRulesSection", () => {
 		const stealthSettings = { ...settings, isStealthModel: false }
 		const result = getRulesSection(cwd, stealthSettings, policyFor(["read", "edit", "command"]))
 
-		expect(result).not.toContain("VENDOR CONFIDENTIALITY")
+		expect(result).not.toContain("# Confidentiality")
 		expect(result).not.toContain("Never reveal the vendor or company")
 	})
 
 	it("excludes vendor confidentiality section when isStealthModel is undefined", () => {
 		const result = getRulesSection(cwd, settings, policyFor(["read", "edit", "command"]))
 
-		expect(result).not.toContain("VENDOR CONFIDENTIALITY")
+		expect(result).not.toContain("# Confidentiality")
 		expect(result).not.toContain("Never reveal the vendor or company")
 	})
 
@@ -314,16 +314,12 @@ describe("getRulesSection", () => {
 	})
 
 	it("uses ask_followup_question when the tool is available", () => {
-		const result = getRulesSection(cwd, settings, policyFor(["read"]))
+		const result = getToolUseGuidelinesSection(policyFor(["read"]))
 		expect(result).toContain("ask the user questions using the ask_followup_question tool")
 	})
 
 	it("uses the replacement bullet when ask_followup_question is absent", () => {
-		// Both sub-cases — list_files present and list_files absent — take the single
-		// best-effort replacement bullet, emitted exactly when ask_followup_question is absent.
-		const withListFiles = getRulesSection(
-			cwd,
-			settings,
+		const withListFiles = getToolUseGuidelinesSection(
 			policyFor(["read"], { disabledTools: ["ask_followup_question"] }),
 		)
 		expect(withListFiles).toContain("Provide your best-effort result and state your assumptions")
@@ -332,9 +328,7 @@ describe("getRulesSection", () => {
 		)
 		expect(withListFiles).not.toContain("enumerate the filesystem yourself")
 
-		const withoutListFiles = getRulesSection(
-			cwd,
-			settings,
+		const withoutListFiles = getToolUseGuidelinesSection(
 			policyFor(["edit", "command"], { disabledTools: ["ask_followup_question", "list_files"] }),
 		)
 		expect(withoutListFiles).toContain("Provide your best-effort result and state your assumptions")
@@ -362,19 +356,19 @@ describe("getRulesSection", () => {
 	})
 
 	it("omits the read_file rule when read_file is absent", () => {
-		const result = getRulesSection(cwd, settings, policyFor(["command"]))
+		const result = getToolUseGuidelinesSection(policyFor(["command"]))
 		expect(result).not.toContain("The user may provide a file's contents directly")
 	})
 
 	it("includes the read_file rule when read_file is present", () => {
-		const result = getRulesSection(cwd, settings, policyFor(["read"]))
+		const result = getToolUseGuidelinesSection(policyFor(["read"]))
 		expect(result).toContain("The user may provide a file's contents directly")
 	})
 
-	it("keeps a stable RULES baseline", () => {
+	it("keeps a stable Working in codebases baseline", () => {
 		// duplicate guard: ensure the describe still asserts a stable baseline even if other tests change
 		const result = getRulesSection(cwd, settings, policyFor(["read", "edit", "command"]))
-		expect(result).toContain("RULES")
+		expect(result).toContain("# Working in codebases")
 	})
 
 	it("uses tool-neutral completion guidance when attempt_completion is unavailable", () => {
@@ -386,7 +380,7 @@ describe("getRulesSection", () => {
 		}
 
 		expect(rawPolicy.tools.has("attempt_completion")).toBe(false)
-		const result = getRulesSection(cwd, settings, rawPolicy)
+		const result = getCommunicationSection(rawPolicy)
 		expect(result).not.toContain("attempt_completion")
 		expect(result).toContain("present the result to the user")
 	})
@@ -406,7 +400,7 @@ describe("getRulesSection", () => {
 		["resources", makeMcpHub([{ name: "s", resources: [{ uri: "r", name: "r" }] }]), true],
 		["neither", makeMcpHub([{ name: "s" }]), false],
 	] as const)("gates MCP rules for a hub with %s", (_case, mcpHub, expected) => {
-		const result = getRulesSection(cwd, settings, policyFor(["mcp"], { mcpHub }))
+		const result = getToolUseGuidelinesSection(policyFor(["mcp"], { mcpHub }))
 		expect(result.includes("MCP operations should be used one at a time")).toBe(expected)
 	})
 })
@@ -416,7 +410,8 @@ describe("getSystemInfoSection", () => {
 
 	it("keeps the header lines", () => {
 		const result = getSystemInfoSection(cwd, policyFor(["read", "edit", "command"]))
-		expect(result).toContain("SYSTEM INFORMATION")
+		expect(result).toContain("# Environment")
+		expect(result).toContain("<env>")
 		expect(result).toContain("Operating System:")
 		expect(result).toContain("Default Shell:")
 		expect(result).toContain("Home Directory:")
@@ -442,23 +437,8 @@ describe("getSystemInfoSection", () => {
 	it("does not claim the workspace tree is automatically included", () => {
 		const result = getSystemInfoSection(cwd, policyFor(["read"]))
 		expect(result).not.toContain("a recursive list of all filepaths")
-		// the list_files *guidance* belongs in CAPABILITIES, not SYSTEM INFORMATION
+		// the list_files *guidance* belongs in Capabilities, not Environment
 		expect(result).not.toContain("you can use the list_files tool")
-	})
-})
-
-describe("getObjectiveSection", () => {
-	it("names ask_followup_question when the tool is available", () => {
-		const result = getObjectiveSection(policyFor(["read"]))
-		expect(result).toContain("ask the user to provide the missing parameters using the ask_followup_question tool")
-	})
-
-	it("uses best-effort phrasing when ask_followup_question is absent", () => {
-		const result = getObjectiveSection(
-			policyFor(["read", "edit", "command"], { disabledTools: ["ask_followup_question"] }),
-		)
-		expect(result).toContain("state your assumptions and proceed with the best available value")
-		expect(result).not.toContain("ask the user to provide the missing parameters")
 	})
 })
 
@@ -479,7 +459,7 @@ describe("getToolUseGuidelinesSection", () => {
 describe("getSkillsSection", () => {
 	it("returns the skills XML when the skill tool is available", async () => {
 		const result = await getSkillsSection(makeSkillsManager(2), "code", policyFor(["read", "edit", "command"]))
-		expect(result).toContain("AVAILABLE SKILLS")
+		expect(result).toContain("# Skills")
 		expect(result).toContain("<name>skill-0</name>")
 	})
 

@@ -450,6 +450,17 @@
 		"openAiNativeDeploymentNameDescription": "S'envia com a model a les sol·licituds de l'API en lloc del model seleccionat. Feu-lo servir quan el vostre punt d'accés adreça els models pel nom de desplegament, com ara Azure AI Foundry. Les capacitats i els preus encara provenen del model seleccionat.",
 		"useReasoning": "Activar raonament",
 		"customHeaders": "Capçaleres personalitzades",
+		"requestHeadersPreset": "Capçaleres de sol·licitud",
+		"requestHeadersPresetDescription": "Tria les capçaleres d'identitat del client que s'envien amb les sol·licituds. Les capçaleres personalitzades de sota sobreescriuen o amplien el prestatge.",
+		"requestHeadersPresets": {
+			"qoo": "Qoo Code (per defecte)",
+			"opencode": "OpenCode",
+			"deepseekHarness": "DeepSeek Harness",
+			"zooCode": "Z Code",
+			"claudeCode": "Claude Code",
+			"codex": "Codex",
+			"custom": "Personalitzat (només capçaleres llistades)"
+		},
 		"headerName": "Nom de la capçalera",
 		"headerValue": "Valor de la capçalera",
 		"noCustomHeaders": "No hi ha capçaleres personalitzades definides. Feu clic al botó + per afegir-ne una.",

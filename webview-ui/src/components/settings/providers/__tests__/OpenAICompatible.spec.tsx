@@ -58,6 +58,16 @@ vi.mock("@vscode/webview-ui-toolkit/react", () => ({
 			<textarea value={value} onChange={(event) => onInput?.(event)} {...rest} />
 		</label>
 	),
+	VSCodeDropdown: ({ children, value, onChange, ...props }: any) => (
+		<select value={value} onChange={(e: any) => onChange?.(e)} {...props}>
+			{children}
+		</select>
+	),
+	VSCodeOption: ({ children, value, ...props }: any) => (
+		<option value={value} {...props}>
+			{children}
+		</option>
+	),
 }))
 
 // Mock the translation hook
@@ -770,5 +780,72 @@ describe("OpenAICompatible Component - max output tokens field", () => {
 
 		rerender(<OpenAICompatible {...props(-1)} />)
 		expect(input.value).toBe("-1")
+	})
+})
+
+describe("OpenAICompatible Component - request header presets", () => {
+	const baseProps = {
+		organizationAllowList: { allowAll: true, providers: {} },
+	}
+
+	it("defaults to the Qoo Code header preset and renders every preset option", () => {
+		render(
+			<OpenAICompatible
+				{...baseProps}
+				apiConfiguration={{ openAiBaseUrl: "https://api.example.com/v1" } as ProviderSettings}
+				setApiConfigurationField={vi.fn()}
+			/>,
+		)
+
+		const select = screen.getByLabelText("settings:providers.requestHeadersPreset") as HTMLSelectElement
+		expect(select.value).toBe("qoo")
+		expect(Array.from(select.options).map((option) => option.value)).toEqual([
+			"qoo",
+			"opencode",
+			"deepseek-harness",
+			"zoo-code",
+			"claude-code",
+			"codex",
+			"custom",
+		])
+		expect(screen.queryByTestId("request-headers-preset-preview")).not.toBeInTheDocument()
+	})
+
+	it("saves the selected preset through setApiConfigurationField", () => {
+		const setField = vi.fn()
+		const props = (openAiHeaderPreset?: ProviderSettings["openAiHeaderPreset"]) => ({
+			apiConfiguration: { openAiBaseUrl: "https://api.example.com/v1", openAiHeaderPreset },
+			setApiConfigurationField: setField,
+			...baseProps,
+		})
+		const { rerender } = render(<OpenAICompatible {...props("qoo")} />)
+
+		const select = screen.getByLabelText("settings:providers.requestHeadersPreset") as HTMLSelectElement
+		fireEvent.change(select, { target: { value: "opencode" } })
+		expect(setField).toHaveBeenLastCalledWith("openAiHeaderPreset", "opencode")
+
+		rerender(<OpenAICompatible {...props("opencode")} />)
+		expect(select.value).toBe("opencode")
+		expect(screen.getByTestId("request-headers-preset-preview")).toHaveTextContent(
+			"User-Agent: opencode/latest/2.7.0/cli",
+		)
+		expect(screen.getByTestId("request-headers-preset-preview")).toHaveTextContent("X-Title: opencode")
+	})
+
+	it("shows the DeepSeek Harness and Z Code headers in the preview", () => {
+		const props = (openAiHeaderPreset: ProviderSettings["openAiHeaderPreset"]) => ({
+			apiConfiguration: { openAiBaseUrl: "https://api.example.com/v1", openAiHeaderPreset },
+			setApiConfigurationField: vi.fn(),
+			...baseProps,
+		})
+		const { rerender } = render(<OpenAICompatible {...props("deepseek-harness")} />)
+
+		expect(screen.getByTestId("request-headers-preset-preview")).toHaveTextContent(
+			"User-Agent: deepseek-harness/0.2.1 (+https://github.com/deepseek-ai/deepseek-harness)",
+		)
+
+		rerender(<OpenAICompatible {...props("zoo-code")} />)
+		expect(screen.getByTestId("request-headers-preset-preview")).toHaveTextContent("User-Agent: ZooCode/3.104.1")
+		expect(screen.getByTestId("request-headers-preset-preview")).toHaveTextContent("X-Title: Zoo Code")
 	})
 })

@@ -51,7 +51,7 @@ import "../../../utils/path"
 
 // Mock the sections
 vi.mock("../sections/modes", () => ({
-	getModesSection: vi.fn().mockImplementation(async () => `====\n\nMODES\n\n- Test modes section`),
+	getModesSection: vi.fn().mockImplementation(async () => `# Modes\n\n- Test modes section`),
 }))
 
 // Mock the custom instructions
@@ -109,7 +109,7 @@ __setMockImplementation(
 		const joinedSections = sections.join("\n\n")
 		const toolUseRef = "."
 		return joinedSections
-			? `\n====\n\nUSER'S CUSTOM INSTRUCTIONS\n\nThe following additional instructions are provided by the user, and should be followed to the best of your ability${toolUseRef}\n\n${joinedSections}`
+			? `\n# User instructions\n\nThe following additional instructions are provided by the user, and should be followed to the best of your ability${toolUseRef}\n\n${joinedSections}`
 			: ""
 	},
 )
@@ -373,11 +373,11 @@ describe("SYSTEM_PROMPT", () => {
 		)
 
 		// Role definition should be at the top
-		expect(prompt.indexOf("Custom role definition")).toBeLessThan(prompt.indexOf("TOOL USE"))
+		expect(prompt.indexOf("Custom role definition")).toBeLessThan(prompt.indexOf("# Tool use"))
 
 		// Custom instructions should be at the bottom
 		const customInstructionsIndex = prompt.indexOf("Custom mode instructions")
-		const userInstructionsHeader = prompt.indexOf("USER'S CUSTOM INSTRUCTIONS")
+		const userInstructionsHeader = prompt.indexOf("# User instructions")
 		expect(customInstructionsIndex).toBeGreaterThan(-1)
 		expect(userInstructionsHeader).toBeGreaterThan(-1)
 		expect(customInstructionsIndex).toBeGreaterThan(userInstructionsHeader)
@@ -407,7 +407,7 @@ describe("SYSTEM_PROMPT", () => {
 		)
 
 		// Role definition from promptComponent should be at the top
-		expect(prompt.indexOf("Custom prompt role definition")).toBeLessThan(prompt.indexOf("TOOL USE"))
+		expect(prompt.indexOf("Custom prompt role definition")).toBeLessThan(prompt.indexOf("# Tool use"))
 		// Should not contain the default mode's role definition
 		expect(prompt).not.toContain(modes[0].roleDefinition)
 	})
@@ -436,7 +436,7 @@ describe("SYSTEM_PROMPT", () => {
 		)
 
 		// Should use the default mode's role definition
-		expect(prompt.indexOf(modes[0].roleDefinition)).toBeLessThan(prompt.indexOf("TOOL USE"))
+		expect(prompt.indexOf(modes[0].roleDefinition)).toBeLessThan(prompt.indexOf("# Tool use"))
 	})
 
 	it("should exclude update_todo_list tool when todoListEnabled is false", async () => {
@@ -544,8 +544,8 @@ describe("SYSTEM_PROMPT", () => {
 			settings, // settings
 		)
 
-		// Should contain TOOL USE section with native note
-		expect(prompt).toContain("TOOL USE")
+		// Should contain the OpenCode-style Tool use section with native note
+		expect(prompt).toContain("# Tool use")
 		expect(prompt).toContain("provider-native tool-calling mechanism")
 		expect(prompt).toContain("Do not include XML markup or examples")
 
@@ -553,13 +553,13 @@ describe("SYSTEM_PROMPT", () => {
 		expect(prompt).not.toContain("<actual_tool_name>")
 		expect(prompt).not.toContain("</actual_tool_name>")
 
-		// Should contain Tool Use Guidelines section
-		expect(prompt).toContain("Tool Use Guidelines")
+		// Should contain tool-use guidance
+		expect(prompt).toContain("Assess what information you already have")
 
-		// The guidelines heading must start at column 0. A stray leading tab
+		// The Tool use heading must start at column 0. A stray leading tab
 		// (#1415) would otherwise be sent to the model with every request.
-		expect(prompt).toContain("\n# Tool Use Guidelines\n")
-		expect(prompt).not.toContain("\t# Tool Use Guidelines")
+		expect(prompt).toContain("\n# Tool use\n")
+		expect(prompt).not.toContain("\t# Tool use")
 
 		// Should NOT contain a tool catalog / XML examples
 		expect(prompt).not.toContain("# Tools")
@@ -572,10 +572,11 @@ describe("SYSTEM_PROMPT", () => {
 
 		// Should still contain role definition and other non-XML sections
 		expect(prompt).toContain(modes[0].roleDefinition)
-		expect(prompt).toContain("CAPABILITIES")
-		expect(prompt).toContain("RULES")
-		expect(prompt).toContain("SYSTEM INFORMATION")
-		expect(prompt).toContain("OBJECTIVE")
+		expect(prompt).toContain("# Harness")
+		expect(prompt).toContain("# Communication")
+		expect(prompt).toContain("# Working in codebases")
+		expect(prompt).toContain("# Capabilities")
+		expect(prompt).toContain("# Environment")
 	})
 
 	describe("allowedMcpServers filtering in system prompt", () => {
@@ -643,14 +644,14 @@ describe("SYSTEM_PROMPT", () => {
 	})
 
 	describe("effective tool policy reflected in the system prompt", () => {
-		// Section-scoped extraction: capture the text between two "====" headers so
+		// Section-scoped extraction: capture the text between markdown headings so
 		// user-authored roleDefinition/customInstructions can't pollute the assertions.
 		function extractSection(prompt: string, header: string): string {
-			const marker = `\n\n${header}\n\n`
+			const marker = `\n${header}\n`
 			const idx = prompt.indexOf(marker)
 			expect(idx).toBeGreaterThan(-1)
 			const afterHeader = prompt.slice(idx + marker.length)
-			const nextMarker = afterHeader.indexOf("\n\n====")
+			const nextMarker = afterHeader.search(/\n\n# /)
 			return nextMarker === -1 ? afterHeader : afterHeader.slice(0, nextMarker)
 		}
 
@@ -695,8 +696,8 @@ describe("SYSTEM_PROMPT", () => {
 		it("Code & Debug expose execute_command guidance (CAPABILITIES + RULES)", async () => {
 			for (const mode of ["code", "debug"]) {
 				const prompt = await run(mode)
-				const capabilities = extractSection(prompt, "CAPABILITIES")
-				const rules = extractSection(prompt, "RULES")
+				const capabilities = extractSection(prompt, "# Capabilities")
+				const rules = extractSection(prompt, "# Working in codebases")
 
 				expect(capabilities).toContain("execute CLI commands on the user's computer")
 				expect(rules).toContain("Before using the execute_command tool")
@@ -706,9 +707,9 @@ describe("SYSTEM_PROMPT", () => {
 
 		it("Architect has no execute_command and advertises the \\ .md$ edit restriction", async () => {
 			const prompt = await run("architect")
-			const capabilities = extractSection(prompt, "CAPABILITIES")
-			const rules = extractSection(prompt, "RULES")
-			const systemInfo = extractSection(prompt, "SYSTEM INFORMATION")
+			const capabilities = extractSection(prompt, "# Capabilities")
+			const rules = extractSection(prompt, "# Working in codebases")
+			const systemInfo = extractSection(prompt, "# Environment")
 
 			// No execute_command anywhere.
 			expect(capabilities).not.toContain("execute CLI commands")
@@ -723,7 +724,7 @@ describe("SYSTEM_PROMPT", () => {
 
 		it("Ask advertises no write clause and no execute_command", async () => {
 			const prompt = await run("ask")
-			const capabilities = extractSection(prompt, "CAPABILITIES")
+			const capabilities = extractSection(prompt, "# Capabilities")
 
 			expect(capabilities).not.toContain("execute CLI commands")
 			expect(capabilities).not.toContain("write and edit files")
@@ -732,7 +733,7 @@ describe("SYSTEM_PROMPT", () => {
 
 		it("Orchestrator advertises no read/list/edit clauses", async () => {
 			const prompt = await run("orchestrator")
-			const capabilities = extractSection(prompt, "CAPABILITIES")
+			const capabilities = extractSection(prompt, "# Capabilities")
 
 			expect(capabilities).not.toContain("read files")
 			expect(capabilities).not.toContain("execute CLI commands")
@@ -749,7 +750,7 @@ describe("SYSTEM_PROMPT", () => {
 				},
 			]
 			const prompt = await run("empty-mode", { customModes })
-			const capabilities = extractSection(prompt, "CAPABILITIES")
+			const capabilities = extractSection(prompt, "# Capabilities")
 
 			// No per-tool clauses remain -> the fallback sentence is emitted.
 			expect(capabilities).toContain("You have access to a limited set of tools for this mode")
@@ -762,8 +763,8 @@ describe("SYSTEM_PROMPT", () => {
 
 		it("disabledTools: ['execute_command'] removes command guidance from the prompt", async () => {
 			const prompt = await run("code", { disabledTools: ["execute_command"] })
-			const capabilities = extractSection(prompt, "CAPABILITIES")
-			const rules = extractSection(prompt, "RULES")
+			const capabilities = extractSection(prompt, "# Capabilities")
+			const rules = extractSection(prompt, "# Working in codebases")
 
 			expect(rules).not.toContain("Before using the execute_command tool")
 			expect(rules).not.toContain("Actively Running Terminals")
@@ -774,7 +775,7 @@ describe("SYSTEM_PROMPT", () => {
 			const prompt = await run("code", {
 				modelInfo: { contextWindow: 100_000, supportsPromptCache: true, excludedTools: ["read_file"] },
 			})
-			const capabilities = extractSection(prompt, "CAPABILITIES")
+			const capabilities = extractSection(prompt, "# Capabilities")
 
 			expect(capabilities).not.toContain("read files")
 			// other clauses survive, proving the exclusion is scoped to the one tool

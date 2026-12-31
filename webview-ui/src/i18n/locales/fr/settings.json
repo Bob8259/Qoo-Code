@@ -450,6 +450,17 @@
 		"openAiNativeDeploymentNameDescription": "Envoyé comme modèle dans les requêtes API à la place du modèle sélectionné. Utilisez-le lorsque votre point de terminaison adresse les modèles par nom de déploiement, comme Azure AI Foundry. Les capacités et les tarifs proviennent toujours du modèle sélectionné.",
 		"useReasoning": "Activer le raisonnement",
 		"customHeaders": "En-têtes personnalisés",
+		"requestHeadersPreset": "En-têtes de requête",
+		"requestHeadersPresetDescription": "Choisissez les en-têtes d’identité client envoyés avec les requêtes. Les en-têtes personnalisés ci-dessous remplacent ou étendent le préréglage.",
+		"requestHeadersPresets": {
+			"qoo": "Qoo Code (par défaut)",
+			"opencode": "OpenCode",
+			"deepseekHarness": "DeepSeek Harness",
+			"zooCode": "Z Code",
+			"claudeCode": "Claude Code",
+			"codex": "Codex",
+			"custom": "Personnalisé (uniquement les en-têtes listés)"
+		},
 		"headerName": "Nom de l'en-tête",
 		"headerValue": "Valeur de l'en-tête",
 		"noCustomHeaders": "Aucun en-tête personnalisé défini. Cliquez sur le bouton + pour en ajouter un.",

@@ -449,6 +449,17 @@
 		"openAiNativeDeploymentNameDescription": "चयनित मॉडल के बजाय API अनुरोधों में मॉडल के रूप में भेजा जाता है। इसका उपयोग तब करें जब आपका एंडपॉइंट मॉडल को डिप्लॉयमेंट नाम से संबोधित करता है, जैसे Azure AI Foundry। क्षमताएं और मूल्य निर्धारण अभी भी चयनित मॉडल से आते हैं।",
 		"useReasoning": "तर्क सक्षम करें",
 		"customHeaders": "कस्टम हेडर्स",
+		"requestHeadersPreset": "अनुरोध हेडर्स",
+		"requestHeadersPresetDescription": "अनुरोधों के साथ भेजे जाने वाले क्लाइंट पहचान हेडर्स चुनें। नीचे दिए गए कस्टम हेडर्स प्रीसेट को ओवरराइड या बढ़ाते हैं।",
+		"requestHeadersPresets": {
+			"qoo": "Qoo Code (डिफ़ॉल्ट)",
+			"opencode": "OpenCode",
+			"deepseekHarness": "DeepSeek Harness",
+			"zooCode": "Z Code",
+			"claudeCode": "Claude Code",
+			"codex": "Codex",
+			"custom": "कस्टम (केवल सूचीबद्ध हेडर्स)"
+		},
 		"headerName": "हेडर नाम",
 		"headerValue": "हेडर मूल्य",
 		"noCustomHeaders": "कोई कस्टम हेडर परिभाषित नहीं है। एक जोड़ने के लिए + बटन पर क्लिक करें।",

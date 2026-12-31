@@ -522,6 +522,17 @@
 		"openAiNativeDeploymentNameDescription": "Sent as the model in API requests instead of the selected model. Use it when your endpoint addresses models by deployment name, such as Azure AI Foundry. Capabilities and pricing still come from the selected model.",
 		"useReasoning": "Enable reasoning",
 		"customHeaders": "Custom Headers",
+		"requestHeadersPreset": "Request Headers",
+		"requestHeadersPresetDescription": "Choose the client identity headers sent with requests. Custom Headers below override or extend the preset.",
+		"requestHeadersPresets": {
+			"qoo": "Qoo Code (default)",
+			"opencode": "OpenCode",
+			"deepseekHarness": "DeepSeek Harness",
+			"zooCode": "Z Code",
+			"claudeCode": "Claude Code",
+			"codex": "Codex",
+			"custom": "Custom (only listed headers)"
+		},
 		"headerName": "Header name",
 		"headerValue": "Header value",
 		"noCustomHeaders": "No custom headers defined. Click the + button to add one.",

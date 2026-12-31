@@ -1,7 +1,7 @@
 // npx vitest src/core/webview/__tests__/generateSystemPrompt.spec.ts
 //
 // Preview parity: generateSystemPrompt (the webview preview path) must produce
-// the same CAPABILITIES / RULES / SYSTEM INFORMATION sections as a direct
+// the same Capabilities / Working in codebases / Environment sections as a direct
 // SYSTEM_PROMPT call built from the *same* inputs — including a full ModelInfo,
 // so model-level excludedTools/includedTools are honored in the preview exactly
 // like the runtime path. The old `{ isStealthModel }`-only typing silently
@@ -54,6 +54,7 @@ import { providerIdentifiers } from "@roo-code/types/provider-identifiers"
 import { SYSTEM_PROMPT } from "../../prompts/system"
 import { getCapabilitiesSection } from "../../prompts/sections/capabilities"
 import { getRulesSection } from "../../prompts/sections/rules"
+import { getToolUseGuidelinesSection } from "../../prompts/sections/tool-use-guidelines"
 import type { EffectiveToolPolicy } from "../../prompts/tools/effective-tool-policy"
 import { generateSystemPrompt } from "../generateSystemPrompt"
 import type { ClineProvider } from "../ClineProvider"
@@ -95,7 +96,7 @@ vi.mock("../../../utils/shell", () => ({
 // Mock the section builders that touch the filesystem / extension context so the
 // parity comparison is stable and independent of workspace state.
 vi.mock("../../prompts/sections/modes", () => ({
-	getModesSection: vi.fn().mockImplementation(async () => `====\n\nMODES\n\n- Test modes section`),
+	getModesSection: vi.fn().mockImplementation(async () => `# Modes\n\n- Test modes section`),
 }))
 
 vi.mock("../../prompts/sections/custom-instructions", () => ({
@@ -206,14 +207,14 @@ describe("generateSystemPrompt preview parity", () => {
 		errorSpy.mockRestore()
 	})
 
-	// Section-scoped extraction: capture the text between two "====" headers so
+	// Section-scoped extraction: capture the text between markdown headings so
 	// the comparison is limited to the sections the tool policy drives.
 	function extractSection(prompt: string, header: string): string {
-		const marker = `\n\n${header}\n\n`
+		const marker = `\n${header}\n`
 		const idx = prompt.indexOf(marker)
 		expect(idx).toBeGreaterThan(-1)
 		const afterHeader = prompt.slice(idx + marker.length)
-		const nextMarker = afterHeader.indexOf("\n\n====")
+		const nextMarker = afterHeader.search(/\n\n# /)
 		return nextMarker === -1 ? afterHeader : afterHeader.slice(0, nextMarker)
 	}
 
@@ -248,7 +249,7 @@ describe("generateSystemPrompt preview parity", () => {
 		},
 	} as unknown as ClineProvider
 
-	it("produces identical CAPABILITIES, RULES, and SYSTEM INFORMATION sections for the same inputs", async () => {
+	it("produces identical Capabilities, Working in codebases, and Environment sections for the same inputs", async () => {
 		const preview = await generateSystemPrompt(fakeProvider, { type: "mode", mode: "code" })
 
 		// The direct SYSTEM_PROMPT call uses exactly the inputs the webview path
@@ -275,14 +276,14 @@ describe("generateSystemPrompt preview parity", () => {
 			fullModelInfo, // modelInfo
 		)
 
-		for (const header of ["CAPABILITIES", "RULES", "SYSTEM INFORMATION"]) {
+		for (const header of ["# Capabilities", "# Working in codebases", "# Environment"]) {
 			expect(extractSection(preview, header)).toEqual(extractSection(direct, header))
 		}
 	})
 
 	it("honors the full modelInfo.excludedTools in the preview output", async () => {
 		const preview = await generateSystemPrompt(fakeProvider, { type: "mode", mode: "code" })
-		const capabilities = extractSection(preview, "CAPABILITIES")
+		const capabilities = extractSection(preview, "# Capabilities")
 
 		// read_file is excluded by the model info: no "read files" clause.
 		expect(capabilities).not.toContain("read files")
@@ -300,7 +301,7 @@ describe("generateSystemPrompt preview parity", () => {
 		expect(modelMock.ensureModelFetched).toHaveBeenCalledTimes(1)
 		// "read files" only appears with the fallback metadata; the preview must
 		// reflect the fetched model info instead.
-		const capabilities = extractSection(preview, "CAPABILITIES")
+		const capabilities = extractSection(preview, "# Capabilities")
 		expect(capabilities).not.toContain("read files")
 		expect(capabilities).toContain("execute CLI commands")
 	})
@@ -320,7 +321,7 @@ describe("generateSystemPrompt preview parity", () => {
 
 		const preview = await generateSystemPrompt(fakeProvider, { type: "mode", mode: "code" })
 
-		const capabilities = extractSection(preview, "CAPABILITIES")
+		const capabilities = extractSection(preview, "# Capabilities")
 		// Absent only when modelInfo === fallbackModelInfo (its exclusion).
 		expect(capabilities).not.toContain("list files")
 		// Present only when read_file was NOT excluded — rules out fullModelInfo.
@@ -399,7 +400,7 @@ describe("generateSystemPrompt preview parity", () => {
 			await vi.advanceTimersByTimeAsync(5_000)
 			const preview = await previewPromise
 
-			const capabilities = extractSection(preview, "CAPABILITIES")
+			const capabilities = extractSection(preview, "# Capabilities")
 			// Fallback fixture signature (see fallbackModelInfo): list_files
 			// excluded, read_file still advertised — proves fallback metadata,
 			// not undefined (which would advertise both) and not fullModelInfo
@@ -428,7 +429,7 @@ describe("generateSystemPrompt preview parity", () => {
 		})
 
 		const preview = await generateSystemPrompt(fakeProvider, { type: "mode", mode: "code" })
-		const capabilities = extractSection(preview, "CAPABILITIES")
+		const capabilities = extractSection(preview, "# Capabilities")
 
 		expect(capabilities).not.toContain("execute CLI commands")
 		expect(capabilities).not.toContain("You can use the execute_command tool")
@@ -456,7 +457,7 @@ describe("generateSystemPrompt preview parity", () => {
 			undefined, // settings -> exercises the `settings?.` optional chain
 		)
 
-		expect(prompt).toContain("OBJECTIVE")
+		expect(prompt).toContain("# Environment")
 	})
 
 	describe("preview metadata-fetch robustness", () => {
@@ -477,7 +478,7 @@ describe("generateSystemPrompt preview parity", () => {
 				const preview = await generateSystemPrompt(fakeProvider, { type: "mode", mode: "code" })
 
 				expect(errorSpy).not.toHaveBeenCalled()
-				const capabilities = extractSection(preview, "CAPABILITIES")
+				const capabilities = extractSection(preview, "# Capabilities")
 				// Fallback-fixture signature (see fallbackModelInfo): the preview is
 				// still built from a complete ModelInfo, not from undefined.
 				expect(capabilities).not.toContain("list files")
@@ -527,7 +528,7 @@ describe("generateSystemPrompt preview parity", () => {
 
 				// Degradation at the bound mirrors the rejected-fetch path: fallback
 				// metadata, and no error logged (a timeout is not a failure).
-				const capabilities = extractSection(preview, "CAPABILITIES")
+				const capabilities = extractSection(preview, "# Capabilities")
 				expect(capabilities).not.toContain("list files")
 				expect(capabilities).toContain("read files")
 				expect(errorSpy).not.toHaveBeenCalled()
@@ -608,7 +609,7 @@ describe("generateSystemPrompt preview parity", () => {
 					"Error reading model info for system prompt preview:",
 					expect.anything(),
 				)
-				const capabilities = extractSection(preview, "CAPABILITIES")
+				const capabilities = extractSection(preview, "# Capabilities")
 				// modelInfo === undefined excludes nothing: both clause families appear.
 				expect(capabilities).toContain("read files")
 				expect(capabilities).toContain("list files")
@@ -667,19 +668,16 @@ describe("getCapabilitiesSection / getRulesSection fragment gating", () => {
 				),
 			)
 
-			expect(result).toContain("====\n\nCAPABILITIES\n\n")
+			expect(result).toContain("# Capabilities\n")
 			expect(result).toContain(
 				"You have access to tools that let you execute CLI commands on the user's computer, list files, semantically search the codebase, regex search, read files, write and edit files.",
 			)
-			expect(result).toContain("\n- These tools help you accomplish tasks.\n")
 			expect(result).toContain("you can use the list_files tool")
-			expect(result).toContain("You can use the execute_command tool to run commands on the user's computer")
-			expect(result).toContain(
-				"You have access to MCP servers that may provide additional tools and/or resources",
-			)
+			expect(result).toContain("You can use the execute_command tool to run CLI commands")
+			expect(result).toContain("MCP servers can provide additional tools and resources available to this mode.")
 			expect(result).not.toContain("Stryker was here")
 			// The trailing newline is trimmed; the result must end with the last bullet.
-			expect(result.endsWith("accomplish tasks more effectively.")).toBe(true)
+			expect(result.endsWith("available to this mode.")).toBe(true)
 		})
 
 		it("falls back to the limited-tools sentence and omits every fragment when no capability tools are advertised", () => {
@@ -740,49 +738,28 @@ describe("getCapabilitiesSection / getRulesSection fragment gating", () => {
 				),
 			)
 
-			expect(result).toContain("====\n\nRULES\n\n- ")
+			expect(result).toContain("# Working in codebases\n- ")
 			expect(result).toContain("The project base directory is: /test/path")
 			expect(result).toContain(
-				"All file paths must be relative to this directory. However, commands may change directories in terminals, so respect working directory specified by the response to execute_command.",
+				"All file paths must be relative to this directory. Commands may change directories in terminals",
 			)
-			expect(result).toContain("You are stuck operating from '/test/path'")
-			expect(result).toContain("Do not use the ~ character or $HOME to refer to the home directory.")
-			expect(result).toContain(
-				"Before using the execute_command tool, you must first think about the SYSTEM INFORMATION context",
-			)
-			expect(result).toContain("Some modes have restrictions on which files they can edit")
-			expect(result).toContain("Be sure to consider the type of project")
-			expect(result).toContain("When making changes to code, always consider the context")
-			expect(result).toContain("Do not ask for more information than necessary")
-			expect(result).toContain(
-				"You are only allowed to ask the user questions using the ask_followup_question tool",
-			)
-			expect(result).toContain("you should use the list_files tool to list the files in the Desktop")
-			expect(result).not.toContain("Provide your best-effort result")
+			expect(result).toContain("Before using the execute_command tool")
+			expect(result).toContain("Some modes restrict which files can be edited")
 			expect(result).toContain("When executing commands, if you don't see the expected output")
 			expect(result).toContain(
 				"use the ask_followup_question tool to request the user to copy and paste it back to you",
 			)
 			expect(result).not.toContain("note what you expected and proceed with the task")
-			expect(result).toContain("The user may provide a file's contents directly")
-			expect(result).toContain(
-				"Your goal is to try to accomplish the user's task, NOT engage in a back and forth conversation.",
-			)
-			expect(result).toContain("NEVER end attempt_completion result with a question")
-			expect(result).toContain("STRICTLY FORBIDDEN from starting your messages")
-			expect(result).toContain("When presented with images, utilize your vision capabilities")
-			expect(result).toContain("you will automatically receive environment_details")
 			expect(result).toContain('"Actively Running Terminals"')
-			expect(result).toContain("It is critical you wait for the user's response after each tool use")
-			expect(result).not.toContain("MCP operations should be used one at a time")
 			expect(result).not.toContain("VENDOR CONFIDENTIALITY")
+			expect(result).not.toContain("# Confidentiality")
 			// join separator: rules are bulleted one per line, not concatenated
 			expect(result).toContain("/test/path\n- All file paths must be relative")
 			expect(result).not.toContain("Stryker was here")
 		})
 
 		it("keeps the ask guidance but drops the list_files example when only ask_followup_question is advertised", () => {
-			const result = getRulesSection(cwd, settings, sectionPolicy(["ask_followup_question"]))
+			const result = getToolUseGuidelinesSection(sectionPolicy(["ask_followup_question"]))
 
 			expect(result).toContain(
 				"You are only allowed to ask the user questions using the ask_followup_question tool",
@@ -794,15 +771,15 @@ describe("getCapabilitiesSection / getRulesSection fragment gating", () => {
 		it("emits the MCP usage rule only when the mcp group is present and tools or resources are effective", () => {
 			const mcpRule = "MCP operations should be used one at a time"
 
+			expect(getToolUseGuidelinesSection(sectionPolicy([], { hasMcpGroup: true, hasMcpTools: true }))).toContain(
+				mcpRule,
+			)
 			expect(
-				getRulesSection(cwd, settings, sectionPolicy([], { hasMcpGroup: true, hasMcpTools: true })),
+				getToolUseGuidelinesSection(sectionPolicy([], { hasMcpGroup: true, hasMcpResources: true })),
 			).toContain(mcpRule)
+			expect(getToolUseGuidelinesSection(sectionPolicy([], { hasMcpGroup: true }))).not.toContain(mcpRule)
 			expect(
-				getRulesSection(cwd, settings, sectionPolicy([], { hasMcpGroup: true, hasMcpResources: true })),
-			).toContain(mcpRule)
-			expect(getRulesSection(cwd, settings, sectionPolicy([], { hasMcpGroup: true }))).not.toContain(mcpRule)
-			expect(
-				getRulesSection(cwd, settings, sectionPolicy([], { hasMcpTools: true, hasMcpResources: true })),
+				getToolUseGuidelinesSection(sectionPolicy([], { hasMcpTools: true, hasMcpResources: true })),
 			).not.toContain(mcpRule)
 		})
 
@@ -812,10 +789,8 @@ describe("getCapabilitiesSection / getRulesSection fragment gating", () => {
 			// The `settings?.isStealthModel` optional chain must survive an undefined settings
 			// object; dropping the chain throws a TypeError inside getRulesSection.
 			expect(() => getRulesSection(cwd, undefined, full)).not.toThrow()
-			expect(getRulesSection(cwd, undefined, full)).not.toContain("VENDOR CONFIDENTIALITY")
-			expect(getRulesSection(cwd, { ...settings, isStealthModel: true }, full)).toContain(
-				"VENDOR CONFIDENTIALITY",
-			)
+			expect(getRulesSection(cwd, undefined, full)).not.toContain("# Confidentiality")
+			expect(getRulesSection(cwd, { ...settings, isStealthModel: true }, full)).toContain("# Confidentiality")
 		})
 	})
 })

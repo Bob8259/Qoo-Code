@@ -449,6 +449,17 @@
 		"openAiNativeDeploymentNameDescription": "Wordt als model in API-aanvragen verzonden in plaats van het geselecteerde model. Gebruik dit wanneer uw endpoint modellen adresseert op implementatienaam, zoals Azure AI Foundry. Mogelijkheden en prijzen komen nog steeds van het geselecteerde model.",
 		"useReasoning": "Redenering inschakelen",
 		"customHeaders": "Aangepaste headers",
+		"requestHeadersPreset": "Aanvraagheaders",
+		"requestHeadersPresetDescription": "Kies de client-identiteitsheaders die met aanvragen worden verzonden. Aangepaste headers hieronder overschrijven of breiden de voorinstelling uit.",
+		"requestHeadersPresets": {
+			"qoo": "Qoo Code (standaard)",
+			"opencode": "OpenCode",
+			"deepseekHarness": "DeepSeek Harness",
+			"zooCode": "Z Code",
+			"claudeCode": "Claude Code",
+			"codex": "Codex",
+			"custom": "Aangepast (alleen vermelde headers)"
+		},
 		"headerName": "Headernaam",
 		"headerValue": "Headerwaarde",
 		"noCustomHeaders": "Geen aangepaste headers gedefinieerd. Klik op de + knop om er een toe te voegen.",

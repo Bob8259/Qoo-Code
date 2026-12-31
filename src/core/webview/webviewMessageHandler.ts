@@ -1944,6 +1944,7 @@ export const webviewMessageHandler = async (
 					message?.values?.baseUrl,
 					message?.values?.apiKey,
 					message?.values?.openAiHeaders,
+					message?.values?.openAiHeaderPreset,
 				)
 
 				await provider.postMessageToWebview({ type: OpenAiModelsMessageType.openAiModels, openAiModels })

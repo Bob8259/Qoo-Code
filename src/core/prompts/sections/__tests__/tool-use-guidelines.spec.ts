@@ -2,50 +2,31 @@ import { getToolUseGuidelinesSection } from "../tool-use-guidelines"
 import type { EffectiveToolPolicy } from "../../tools/effective-tool-policy"
 
 /** Build a policy advertising `tools` as logically available. */
-function policyFor(tools: string[]): EffectiveToolPolicy {
+function policyFor(tools: string[], extra: Partial<EffectiveToolPolicy> = {}): EffectiveToolPolicy {
 	return {
 		tools: new Set(tools),
 		hasMcpGroup: false,
 		hasMcpTools: false,
 		hasMcpResources: false,
+		...extra,
 	}
 }
 
 describe("getToolUseGuidelinesSection", () => {
-	it("should include proper numbered guidelines", () => {
+	it("includes concise OpenCode-style bullets", () => {
 		const guidelines = getToolUseGuidelinesSection(policyFor(["list_files"]))
 
-		expect(guidelines).toContain("1. Assess what information")
-		expect(guidelines).toContain("2. Choose the most appropriate tool")
-		expect(guidelines).toContain("3. If multiple actions are needed")
+		expect(guidelines).toContain("- Assess what information you already have")
+		expect(guidelines).toContain("- Each tool use must be informed by previous results")
+		expect(guidelines).toContain("- Wait for the result of each tool use before proceeding.")
+		expect(guidelines).toContain("- Before calling a tool, confirm you have every required parameter")
 	})
 
-	it("should include multiple-tools-per-message guidance", () => {
-		const guidelines = getToolUseGuidelinesSection(policyFor(["list_files"]))
-
-		expect(guidelines).toContain("you may use multiple tools in a single message")
-		expect(guidelines).not.toContain("use one tool at a time per message")
-	})
-
-	it("should use simplified footer without step-by-step language", () => {
-		const guidelines = getToolUseGuidelinesSection(policyFor(["list_files"]))
-
-		expect(guidelines).toContain("carefully considering the user's response after tool executions")
-		expect(guidelines).not.toContain("It is crucial to proceed step-by-step")
-		expect(guidelines).not.toContain("ALWAYS wait for user confirmation after each tool use")
-	})
-
-	it("should include common guidance", () => {
-		const guidelines = getToolUseGuidelinesSection(policyFor(["list_files"]))
-		expect(guidelines).toContain("Assess what information you already have")
-		expect(guidelines).toContain("Choose the most appropriate tool")
-		expect(guidelines).not.toContain("<actual_tool_name>")
-	})
-
-	it("should not include per-tool confirmation guidelines", () => {
+	it("does not require per-tool confirmation prose", () => {
 		const guidelines = getToolUseGuidelinesSection(policyFor(["list_files"]))
 
 		expect(guidelines).not.toContain("After each tool use, the user will respond with the result")
+		expect(guidelines).not.toContain("<actual_tool_name>")
 	})
 
 	it("omits the list_files example when list_files is absent", () => {
@@ -54,19 +35,52 @@ describe("getToolUseGuidelinesSection", () => {
 		expect(guidelines).not.toContain("the list_files tool is more effective than running a command like `ls`")
 	})
 
-	it("includes the list_files example verbatim when list_files is present", () => {
+	it("includes the list_files example when list_files is present", () => {
 		const guidelines = getToolUseGuidelinesSection(policyFor(["list_files"]))
 
-		// Exact substring of the gated example, and of the exact join around it.
 		expect(guidelines).toContain(
-			"gathering this information. For example using the list_files tool is more effective than running a command like `ls` in the terminal. It's critical",
+			"Choose the most appropriate tool for the current step. For example using the list_files tool is more effective than running a command like `ls` in the terminal.",
 		)
 	})
 
-	it("keeps the false branch empty when the example is omitted", () => {
+	it("uses ask_followup_question guidance when the tool is advertised", () => {
+		const guidelines = getToolUseGuidelinesSection(policyFor(["ask_followup_question"]))
+
+		expect(guidelines).toContain(
+			"ask the user to provide the missing parameters using the ask_followup_question tool",
+		)
+		expect(guidelines).toContain(
+			"You are only allowed to ask the user questions using the ask_followup_question tool",
+		)
+	})
+
+	it("uses best-effort phrasing when ask_followup_question is absent", () => {
 		const guidelines = getToolUseGuidelinesSection(policyFor([]))
 
-		// Any injected filler in the false branch breaks this exact join.
-		expect(guidelines).toContain("gathering this information. It's critical")
+		expect(guidelines).toContain("state your assumptions and proceed with the best available value")
+		expect(guidelines).toContain("Provide your best-effort result and state your assumptions")
+		expect(guidelines).not.toContain("ask_followup_question")
+	})
+
+	it("includes the read_file rule only when read_file is present", () => {
+		expect(getToolUseGuidelinesSection(policyFor(["read_file"]))).toContain(
+			"The user may provide a file's contents directly",
+		)
+		expect(getToolUseGuidelinesSection(policyFor(["list_files"]))).not.toContain(
+			"The user may provide a file's contents directly",
+		)
+	})
+
+	it("emits the MCP usage rule only when MCP is effectively available", () => {
+		const mcpRule = "MCP operations should be used one at a time"
+
+		expect(getToolUseGuidelinesSection(policyFor([], { hasMcpGroup: true, hasMcpTools: true }))).toContain(mcpRule)
+		expect(getToolUseGuidelinesSection(policyFor([], { hasMcpGroup: true, hasMcpResources: true }))).toContain(
+			mcpRule,
+		)
+		expect(getToolUseGuidelinesSection(policyFor([], { hasMcpGroup: true }))).not.toContain(mcpRule)
+		expect(getToolUseGuidelinesSection(policyFor([], { hasMcpTools: true, hasMcpResources: true }))).not.toContain(
+			mcpRule,
+		)
 	})
 })

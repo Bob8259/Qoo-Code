@@ -1,7 +1,13 @@
 import { useState, useCallback, useEffect } from "react"
 import { useEvent } from "react-use"
 import { Checkbox } from "vscrui"
-import { VSCodeButton, VSCodeTextArea, VSCodeTextField } from "@vscode/webview-ui-toolkit/react"
+import {
+	VSCodeButton,
+	VSCodeDropdown,
+	VSCodeOption,
+	VSCodeTextArea,
+	VSCodeTextField,
+} from "@vscode/webview-ui-toolkit/react"
 
 import {
 	type ProviderSettings,
@@ -14,8 +20,13 @@ import {
 	openAiModelInfoSaneDefaults,
 	DEFAULT_OPEN_AI_INCLUDE_MAX_TOKENS,
 	DEFAULT_OPEN_AI_STRICT_TOOL_SCHEMAS,
+	DEFAULT_REQUEST_HEADER_PRESET,
+	REQUEST_HEADER_PRESETS,
+	isRequestHeaderPresetKey,
+	requestHeaderPresetIds,
 	OpenAiModelsMessageType,
 	parseOpenAiExtraBody,
+	type RequestHeaderPreset,
 } from "@roo-code/types"
 
 import { useAppTranslation } from "@src/i18n/TranslationContext"
@@ -27,6 +38,16 @@ import { inputEventTransform, noTransform } from "../transforms"
 import { ModelPicker } from "../ModelPicker"
 import { R1FormatSetting } from "../R1FormatSetting"
 import { ThinkingBudget } from "../ThinkingBudget"
+
+const HEADER_PRESET_LABEL_KEYS: Record<RequestHeaderPreset, string> = {
+	qoo: "settings:providers.requestHeadersPresets.qoo",
+	opencode: "settings:providers.requestHeadersPresets.opencode",
+	"deepseek-harness": "settings:providers.requestHeadersPresets.deepseekHarness",
+	"zoo-code": "settings:providers.requestHeadersPresets.zooCode",
+	"claude-code": "settings:providers.requestHeadersPresets.claudeCode",
+	codex: "settings:providers.requestHeadersPresets.codex",
+	custom: "settings:providers.requestHeadersPresets.custom",
+}
 
 type OpenAICompatibleProps = {
 	apiConfiguration: ProviderSettings
@@ -53,6 +74,11 @@ export const OpenAICompatible = ({
 	const [azureApiVersionSelected, setAzureApiVersionSelected] = useState(!!apiConfiguration.azureApiVersion)
 
 	const [openAiModels, setOpenAiModels] = useState<Record<string, ModelInfo> | null>(null)
+
+	const headerPreset: RequestHeaderPreset = apiConfiguration.openAiHeaderPreset ?? DEFAULT_REQUEST_HEADER_PRESET
+	const headerPresetPreview = isRequestHeaderPresetKey(headerPreset)
+		? REQUEST_HEADER_PRESETS[headerPreset].headers
+		: undefined
 
 	const [customHeaders, setCustomHeaders] = useState<[string, string][]>(() => {
 		const headers = apiConfiguration.openAiHeaders || {}
@@ -252,6 +278,36 @@ export const OpenAICompatible = ({
 						placeholder={t("settings:placeholders.defaultValue", { value: azureOpenAiDefaultApiVersion })}
 						className="w-full mt-1"
 					/>
+				)}
+			</div>
+
+			{/* Request headers preset and custom headers */}
+			<div className="mb-4">
+				<label className="block font-medium mb-1">{t("settings:providers.requestHeadersPreset")}</label>
+				<VSCodeDropdown
+					aria-label={t("settings:providers.requestHeadersPreset")}
+					value={headerPreset}
+					onChange={handleInputChange("openAiHeaderPreset")}
+					className="w-full">
+					{requestHeaderPresetIds.map((preset) => (
+						<VSCodeOption key={preset} value={preset} className="p-2">
+							{t(HEADER_PRESET_LABEL_KEYS[preset])}
+						</VSCodeOption>
+					))}
+				</VSCodeDropdown>
+				<div className="text-sm text-vscode-descriptionForeground mt-1">
+					{t("settings:providers.requestHeadersPresetDescription")}
+				</div>
+				{headerPresetPreview && (
+					<div
+						className="text-xs text-vscode-descriptionForeground mt-1 font-mono"
+						data-testid="request-headers-preset-preview">
+						{Object.entries(headerPresetPreview).map(([key, value]) => (
+							<div key={key}>
+								{key}: {value}
+							</div>
+						))}
+					</div>
 				)}
 			</div>
 

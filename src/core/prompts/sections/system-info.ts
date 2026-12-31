@@ -29,7 +29,7 @@ function getOsInfo(): string {
 }
 
 /**
- * Builds the SYSTEM INFORMATION section of the system prompt.
+ * Builds the ENVIRONMENT section of the system prompt (`# Environment`).
  *
  * The terminal-cd sentence is gated on `execute_command`, since those
  * semantics do not exist without it.
@@ -53,14 +53,14 @@ export function getSystemInfoSection(cwd: string, policy: EffectiveToolPolicy): 
 Shell Syntax: ${shellDialect}`
 		: ""
 
-	const details = `====
-
-SYSTEM INFORMATION
-
+	const details = `# Environment
+Here is some useful information about the environment you are running in:
+<env>
 Operating System: ${osInfo}
 Default Shell: ${shell}${shellDialectLine}
 Home Directory: ${os.homedir().toPosix()}
 Current Workspace Directory: ${cwd.toPosix()}
+</env>
 
 The Current Workspace Directory is the active VS Code project directory, and is therefore the default directory for all tool operations.${executeCommandSentence}`
 

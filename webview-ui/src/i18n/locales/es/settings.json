@@ -450,6 +450,17 @@
 		"openAiNativeDeploymentNameDescription": "Se envía como modelo en las solicitudes de API en lugar del modelo seleccionado. Úselo cuando su punto de conexión direccione los modelos por nombre de implementación, como Azure AI Foundry. Las capacidades y los precios siguen proveniendo del modelo seleccionado.",
 		"useReasoning": "Habilitar razonamiento",
 		"customHeaders": "Encabezados personalizados",
+		"requestHeadersPreset": "Encabezados de solicitud",
+		"requestHeadersPresetDescription": "Elige los encabezados de identidad del cliente que se envían con las solicitudes. Los encabezados personalizados de abajo sobrescriben o amplían el preajuste.",
+		"requestHeadersPresets": {
+			"qoo": "Qoo Code (predeterminado)",
+			"opencode": "OpenCode",
+			"deepseekHarness": "DeepSeek Harness",
+			"zooCode": "Z Code",
+			"claudeCode": "Claude Code",
+			"codex": "Codex",
+			"custom": "Personalizado (solo encabezados listados)"
+		},
 		"headerName": "Nombre del encabezado",
 		"headerValue": "Valor del encabezado",
 		"noCustomHeaders": "No hay encabezados personalizados definidos. Haga clic en el botón + para añadir uno.",

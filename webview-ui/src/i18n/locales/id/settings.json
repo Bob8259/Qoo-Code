@@ -448,6 +448,17 @@
 		"openAiNativeDeploymentNameDescription": "Dikirim sebagai model dalam permintaan API menggantikan model yang dipilih. Gunakan saat endpoint Anda mengalamatkan model berdasarkan nama deployment, seperti Azure AI Foundry. Kemampuan dan harga tetap berasal dari model yang dipilih.",
 		"useReasoning": "Aktifkan reasoning",
 		"customHeaders": "Header Kustom",
+		"requestHeadersPreset": "Header Permintaan",
+		"requestHeadersPresetDescription": "Pilih header identitas klien yang dikirim dengan permintaan. Header Kustom di bawah menimpa atau memperluas preset.",
+		"requestHeadersPresets": {
+			"qoo": "Qoo Code (bawaan)",
+			"opencode": "OpenCode",
+			"deepseekHarness": "DeepSeek Harness",
+			"zooCode": "Z Code",
+			"claudeCode": "Claude Code",
+			"codex": "Codex",
+			"custom": "Kustom (hanya header yang terdaftar)"
+		},
 		"headerName": "Nama header",
 		"headerValue": "Nilai header",
 		"noCustomHeaders": "Tidak ada header kustom yang didefinisikan. Klik tombol + untuk menambahkan satu.",

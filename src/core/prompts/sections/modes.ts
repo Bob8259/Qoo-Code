@@ -12,10 +12,7 @@ export async function getModesSection(context: vscode.ExtensionContext): Promise
 	// Get all modes with their overrides from extension state
 	const allModes = await getAllModesWithPrompts(context)
 
-	const modesContent = `====
-
-MODES
-
+	const modesContent = `# Modes
 - These are the currently available modes:
 ${allModes
 	.map((mode: ModeConfig) => {

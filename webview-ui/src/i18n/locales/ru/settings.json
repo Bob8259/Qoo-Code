@@ -451,6 +451,17 @@
 		"openAiNativeDeploymentNameDescription": "Отправляется как модель в запросах API вместо выбранной модели. Используйте, когда конечная точка адресует модели по имени развертывания, например Azure AI Foundry. Возможности и цены по-прежнему определяются выбранной моделью.",
 		"useReasoning": "Включить рассуждения",
 		"customHeaders": "Пользовательские заголовки",
+		"requestHeadersPreset": "Заголовки запроса",
+		"requestHeadersPresetDescription": "Выберите заголовки идентификации клиента, отправляемые с запросами. Пользовательские заголовки ниже переопределяют или расширяют пресет.",
+		"requestHeadersPresets": {
+			"qoo": "Qoo Code (по умолчанию)",
+			"opencode": "OpenCode",
+			"deepseekHarness": "DeepSeek Harness",
+			"zooCode": "Z Code",
+			"claudeCode": "Claude Code",
+			"codex": "Codex",
+			"custom": "Пользовательские (только указанные заголовки)"
+		},
 		"headerName": "Имя заголовка",
 		"headerValue": "Значение заголовка",
 		"noCustomHeaders": "Пользовательские заголовки не определены. Нажмите кнопку +, чтобы добавить.",

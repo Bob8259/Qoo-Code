@@ -451,6 +451,17 @@
 		"openAiNativeDeploymentNameDescription": "Wysyłana jako model w żądaniach API zamiast wybranego modelu. Użyj, gdy punkt końcowy adresuje modele według nazwy wdrożenia, np. Azure AI Foundry. Możliwości i ceny nadal pochodzą z wybranego modelu.",
 		"useReasoning": "Włącz rozumowanie",
 		"customHeaders": "Niestandardowe nagłówki",
+		"requestHeadersPreset": "Nagłówki żądań",
+		"requestHeadersPresetDescription": "Wybierz nagłówki tożsamości klienta wysyłane z żądaniami. Niestandardowe nagłówki poniżej nadpisują lub rozszerzają preset.",
+		"requestHeadersPresets": {
+			"qoo": "Qoo Code (domyślny)",
+			"opencode": "OpenCode",
+			"deepseekHarness": "DeepSeek Harness",
+			"zooCode": "Z Code",
+			"claudeCode": "Claude Code",
+			"codex": "Codex",
+			"custom": "Niestandardowe (tylko wymienione nagłówki)"
+		},
 		"headerName": "Nazwa nagłówka",
 		"headerValue": "Wartość nagłówka",
 		"noCustomHeaders": "Brak zdefiniowanych niestandardowych nagłówków. Kliknij przycisk +, aby dodać.",
